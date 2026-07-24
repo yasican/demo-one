@@ -1,0 +1,5 @@
+vendor/
+data/
+docker/certs/
+.env
+*.log

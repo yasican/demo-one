@@ -1,0 +1,12 @@
+{
+    "require": {
+        "php": ">=8.2",
+        "phpseclib/phpseclib": "^3.0",
+        "cboden/ratchet": "^0.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Bastion\\": "src/"
+        }
+    }
+}
