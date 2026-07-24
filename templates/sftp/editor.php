@@ -38,7 +38,7 @@
 <div class="exp-statusbar" id="statusbar">加载中...</div>
 
 <script>
-const CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
+window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
 const MACHINE_ID = <?= (int)$machine['id'] ?>;
 const FILE_PATH = <?= json_encode($path) ?>;
 const DOWNLOAD_URL = '/sftp/download?machine_id=<?= (int)$machine['id'] ?>&path=<?= urlencode($path) ?>';

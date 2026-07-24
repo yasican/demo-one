@@ -1,4 +1,4 @@
-vendor/
+/vendor/
 data/
 docker/certs/
 .env

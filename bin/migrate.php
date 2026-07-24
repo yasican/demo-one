@@ -268,6 +268,13 @@ foreach ($roleSeeds as $seed) {
 $pdo->exec("UPDATE users SET role_id = (SELECT id FROM roles WHERE name = '运维工程师')
             WHERE role = 'user' AND role_id IS NULL");
 
+// Retention: drop session recordings older than 30 days.
+foreach (glob('/opt/recordings/*.cast') ?: [] as $castFile) {
+    if (@filemtime($castFile) < time() - 30 * 86400) {
+        @unlink($castFile);
+    }
+}
+
 $config = require __DIR__ . '/../config/config.php';
 $stmt = $pdo->prepare('SELECT COUNT(*) FROM users WHERE username = :u');
 $stmt->execute(['u' => 'admin']);

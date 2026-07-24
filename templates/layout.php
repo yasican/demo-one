@@ -47,7 +47,7 @@
     <?php endforeach; ?>
     <?php require $content; ?>
 </main>
-<script>const CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;</script>
+<script>window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;</script>
 <script src="/js/app.js"></script>
 </body>
 </html>

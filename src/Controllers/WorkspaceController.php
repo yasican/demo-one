@@ -52,7 +52,7 @@ class WorkspaceController
             $sudoPassword = '';
         }
 
-        $view = (string)($_GET['view'] ?? '');
+        $view = (string)($_REQUEST['view'] ?? '');
         if ($view !== 'files' && $view !== 'terminal') {
             $view = $canTerminal ? 'terminal' : 'files';
         }

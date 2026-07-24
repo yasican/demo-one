@@ -66,6 +66,10 @@ class DashboardController
         if ($sess && ($user['role'] === 'admin' || (int)$sess['user_id'] === (int)$user['id'])) {
             Database::pdo()->prepare('UPDATE ssh_sessions SET force_close = TRUE WHERE id = :id')
                 ->execute(['id' => $id]);
+            $flagFile = '/tmp/ws_force_close.json';
+            $flags = is_file($flagFile) ? (json_decode((string)@file_get_contents($flagFile), true) ?: []) : [];
+            $flags[] = $id;
+            @file_put_contents($flagFile, json_encode($flags), LOCK_EX);
             AuditLog::operation($user['id'], 'session.close', $sess['machine_name'], 'session #' . $id);
             flash('success', '会话已标记关闭，将在数秒内断开');
         } else {

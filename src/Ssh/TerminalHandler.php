@@ -24,7 +24,51 @@ class TerminalHandler implements MessageComponentInterface
             'inputBuffer' => '',
             'escPending' => '',
             'altScreen' => false,
+            'rec' => null,
+            'recStart' => 0.0,
         ];
+    }
+
+    private function recOpen(array &$state, int $sessionId, int $cols, int $rows): void
+    {
+        $dir = '/opt/recordings';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        $fp = @fopen($dir . '/' . $sessionId . '.cast', 'ab');
+        if ($fp === false) {
+            return;
+        }
+        $state['rec'] = $fp;
+        $state['recStart'] = microtime(true);
+        $header = json_encode([
+            'version' => 2,
+            'width' => $cols,
+            'height' => $rows,
+            'timestamp' => time(),
+            'env' => ['TERM' => 'xterm-256color'],
+        ], JSON_UNESCAPED_SLASHES);
+        fwrite($fp, $header . "\n");
+    }
+
+    private function recWrite(array &$state, string $type, string $data): void
+    {
+        if (!$state['rec']) {
+            return;
+        }
+        $dt = microtime(true) - $state['recStart'];
+        $line = json_encode([round($dt, 6), $type, $data], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        if ($line !== false) {
+            fwrite($state['rec'], $line . "\n");
+        }
+    }
+
+    private function recClose(array &$state): void
+    {
+        if ($state['rec']) {
+            fclose($state['rec']);
+            $state['rec'] = null;
+        }
     }
 
     public function onMessage(ConnectionInterface $from, $msg): void
@@ -46,6 +90,7 @@ class TerminalHandler implements MessageComponentInterface
             $rows = max(1, min(200, (int)($data['rows'] ?? 24)));
             try {
                 $state['ssh']->sendWindowChange($cols, $rows);
+                $this->recWrite($state, 'r', $cols . 'x' . $rows);
             } catch (\Throwable $e) {
             }
             return;
@@ -125,37 +170,12 @@ class TerminalHandler implements MessageComponentInterface
             $ssh->setTimeout(0.05);
 
             $sudoMode = !empty($data['sudo']);
-            $sudoPassword = (string)($data['sudo_password'] ?? '');
-            $sudoBanner = '';
             if ($sudoMode) {
-                $ssh->setTimeout(0.25);
                 $ssh->write("sudo -s\n", SSH2::CHANNEL_SHELL);
-                $deadline = microtime(true) + 3.0;
-                while (microtime(true) < $deadline) {
-                    try {
-                        $chunk = $ssh->read('', SSH2::READ_SIMPLE, SSH2::CHANNEL_SHELL);
-                    } catch (\Throwable $e) {
-                        break;
-                    }
-                    if (is_string($chunk)) {
-                        $sudoBanner .= $chunk;
-                    }
-                    if (preg_match('/password|密码/i', $sudoBanner)) {
-                        break;
-                    }
-                }
-                if (preg_match('/password|密码/i', $sudoBanner) && $sudoPassword !== '') {
-                    $ssh->write($sudoPassword . "\n", SSH2::CHANNEL_SHELL);
-                    usleep(500000);
-                    try {
-                        $more = $ssh->read('', SSH2::READ_SIMPLE, SSH2::CHANNEL_SHELL);
-                        if (is_string($more)) {
-                            $sudoBanner .= $more;
-                        }
-                    } catch (\Throwable $e) {
-                    }
-                }
-                $ssh->setTimeout(0.05);
+                $state['sudoPhase'] = 1;
+                $state['sudoPassword'] = (string)($data['sudo_password'] ?? '');
+                $state['sudoDeadline'] = microtime(true) + 4.0;
+                $state['sudoBanner'] = '';
             }
 
             $sessionId = AuditLog::startSession((int)$user['id'], $machineId, $conn->remoteAddress ?? 'unknown', $machine['name'] . ($sudoMode ? ' (sudo)' : ''));
@@ -163,11 +183,7 @@ class TerminalHandler implements MessageComponentInterface
             $state['authed'] = true;
             $state['ssh'] = $ssh;
             $state['sessionId'] = $sessionId;
-
-            if ($sudoMode && $sudoBanner !== '') {
-                $conn->send(json_encode(['type' => 'data', 'data' => base64_encode($sudoBanner)]));
-                AuditLog::recordCommand($sessionId, 'sudo -s');
-            }
+            $this->recOpen($state, $sessionId, $cols, $rows);
 
             $conn->send(json_encode(['type' => 'ready']));
         } catch (\Throwable $e) {
@@ -268,28 +284,28 @@ class TerminalHandler implements MessageComponentInterface
 
     public function closeFlaggedSessions(): void
     {
-        try {
-            $ids = \Bastion\Database::pdo()->query(
-                'SELECT id FROM ssh_sessions WHERE force_close = TRUE AND ended_at IS NULL'
-            )->fetchAll(\PDO::FETCH_COLUMN);
-            if (!$ids) {
-                return;
+        $flagFile = '/tmp/ws_force_close.json';
+        if (!is_file($flagFile)) {
+            return;
+        }
+        $ids = json_decode((string)@file_get_contents($flagFile), true);
+        @unlink($flagFile);
+        if (!is_array($ids) || !$ids) {
+            return;
+        }
+        $ids = array_map('intval', $ids);
+        foreach ($this->sessions as $state) {
+            if (empty($state['authed']) || empty($state['sessionId'])) {
+                continue;
             }
-            $ids = array_map('intval', $ids);
-            foreach ($this->sessions as $state) {
-                if (empty($state['authed']) || empty($state['sessionId'])) {
-                    continue;
-                }
-                if (!in_array((int)$state['sessionId'], $ids, true)) {
-                    continue;
-                }
-                try {
-                    $state['conn']->send(json_encode(['type' => 'error', 'message' => '会话已被管理员关闭']));
-                } catch (\Throwable $e) {
-                }
-                $state['conn']->close();
+            if (!in_array((int)$state['sessionId'], $ids, true)) {
+                continue;
             }
-        } catch (\Throwable $e) {
+            try {
+                $state['conn']->send(json_encode(['type' => 'error', 'message' => '会话已被管理员关闭']));
+            } catch (\Throwable $e) {
+            }
+            $state['conn']->close();
         }
     }
 
@@ -305,6 +321,35 @@ class TerminalHandler implements MessageComponentInterface
                 $state['conn']->close();
                 continue;
             }
+            if (($state['sudoPhase'] ?? 0) === 1) {
+                if (is_string($out) && $out !== '') {
+                    $state['sudoBanner'] .= $out;
+                    if (strlen($state['sudoBanner']) > 65536) {
+                        $state['sudoBanner'] = substr($state['sudoBanner'], -65536);
+                    }
+                }
+                if (preg_match('/password|密码/i', $state['sudoBanner'])) {
+                    try {
+                        $state['ssh']->write($state['sudoPassword'] . "\n", SSH2::CHANNEL_SHELL);
+                    } catch (\Throwable $e) {
+                    }
+                    $state['sudoPhase'] = 2;
+                    if ($state['sessionId']) {
+                        try {
+                            AuditLog::recordCommand($state['sessionId'], 'sudo -s');
+                        } catch (\Throwable $e) {
+                        }
+                    }
+                } elseif (microtime(true) > $state['sudoDeadline']) {
+                    $state['sudoPhase'] = 2;
+                    if ($state['sessionId']) {
+                        try {
+                            AuditLog::recordCommand($state['sessionId'], 'sudo -s');
+                        } catch (\Throwable $e) {
+                        }
+                    }
+                }
+            }
             if (is_string($out) && $out !== '') {
                 if (str_contains($out, "\x1b[?1049h") || str_contains($out, "\x1b[?1047h") || str_contains($out, "\x1b[?47h")) {
                     $state['altScreen'] = true;
@@ -316,6 +361,7 @@ class TerminalHandler implements MessageComponentInterface
                     $state['inputBuffer'] = '';
                     $state['escPending'] = '';
                 }
+                $this->recWrite($state, 'o', $out);
                 try {
                     $state['conn']->send(json_encode(['type' => 'data', 'data' => base64_encode($out)]));
                 } catch (\Throwable $e) {
@@ -338,6 +384,9 @@ class TerminalHandler implements MessageComponentInterface
                 $state['ssh']->disconnect();
             } catch (\Throwable $e) {
             }
+        }
+        if ($state) {
+            $this->recClose($state);
         }
         unset($this->sessions[$conn->resourceId]);
     }

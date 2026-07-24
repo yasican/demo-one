@@ -56,7 +56,7 @@
 <div class="ctx-menu" id="ctxmenu" hidden></div>
 
 <script>
-const CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
+window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
 const MACHINE_ID = <?= (int)$machine['id'] ?>;
 const HOME_PATH = <?= json_encode('/home/' . $machine['ssh_user']) ?>;
 const USER_PERMS = <?= json_encode(\Bastion\Perm::all()) ?>;

@@ -55,6 +55,8 @@ $routes = [
     'GET /audit/operations' => ['AuditController', 'operations'],
     'GET /audit/sessions' => ['AuditController', 'sessions'],
     'GET /audit/commands' => ['AuditController', 'commands'],
+    'GET /audit/replay' => ['AuditController', 'replay'],
+    'GET /audit/replay/cast' => ['AuditController', 'replayCast'],
     'GET /perms' => ['PermController', 'index'],
     'POST /perms/save' => ['PermController', 'save'],
     'POST /perms/delete' => ['PermController', 'delete'],
@@ -125,6 +127,8 @@ $routePerms = [
     'GET /audit/operations' => 'page.audit',
     'GET /audit/sessions' => 'page.audit',
     'GET /audit/commands' => 'page.audit',
+    'GET /audit/replay' => 'page.audit',
+    'GET /audit/replay/cast' => 'page.audit',
 ];
 
 $key = "$method $path";

@@ -35,7 +35,7 @@
 <div class="exp-statusbar" id="statusbar">加载中...</div>
 
 <script>
-const CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
+window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
 const EXP_API_BASE = '/docs/api';
 const EXP_USER = <?= json_encode($target['username'] !== $currentUser['username'] ? $target['username'] : '') ?>;
 const FILE_PATH = <?= json_encode($path) ?>;

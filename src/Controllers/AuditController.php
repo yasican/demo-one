@@ -55,4 +55,47 @@ class AuditController
             'sessionId' => $sessionId,
         ]);
     }
+
+    private static function castPath(int $sessionId): ?string
+    {
+        $path = '/opt/recordings/' . $sessionId . '.cast';
+        return is_file($path) ? $path : null;
+    }
+
+    private static function guardSession(int $sessionId): void
+    {
+        $user = Auth::user();
+        if ($user['role'] !== 'admin' && !AuditLog::sessionBelongsTo($sessionId, $user['id'])) {
+            http_response_code(403);
+            exit('Forbidden');
+        }
+    }
+
+    public static function replay(): void
+    {
+        Auth::requireLogin();
+        $sessionId = (int)($_GET['session_id'] ?? 0);
+        self::guardSession($sessionId);
+        if (!self::castPath($sessionId)) {
+            flash('error', '该会话没有录制文件（可能已过保留期）');
+            redirect('/audit/sessions');
+        }
+        view_raw('audit/replay', ['sessionId' => $sessionId]);
+    }
+
+    public static function replayCast(): void
+    {
+        Auth::requireLogin();
+        $sessionId = (int)($_GET['session_id'] ?? 0);
+        self::guardSession($sessionId);
+        $path = self::castPath($sessionId);
+        if (!$path) {
+            http_response_code(404);
+            exit('Not found');
+        }
+        header('Content-Type: application/x-asciicast');
+        header('Content-Length: ' . filesize($path));
+        readfile($path);
+        exit;
+    }
 }

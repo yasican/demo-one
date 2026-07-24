@@ -16,6 +16,7 @@
         <?php if (!empty($sudoMode)): ?>
         <span class="tag-sudo">sudo root 模式</span>
         <?php endif; ?>
+        <span class="text-muted" title="会话内容将被录制用于审计">● 录制中</span>
         <span id="terminal-status" class="term-status"></span>
     </div>
     <div class="term-actions">
@@ -78,7 +79,7 @@
 <?php endif; ?>
 
 <script>
-const CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
+window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
 const MACHINE_ID = <?= (int)$machine['id'] ?>;
 const HOME_PATH = <?= json_encode('/home/' . $machine['ssh_user']) ?>;
 const USER_PERMS = <?= json_encode(\Bastion\Perm::all()) ?>;

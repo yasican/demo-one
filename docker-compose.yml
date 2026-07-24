@@ -5,6 +5,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ./data/docs:/opt/docs
+      - ./data/recordings:/opt/recordings
     environment:
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}

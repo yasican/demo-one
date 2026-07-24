@@ -64,7 +64,7 @@
 <div class="ctx-menu" id="ctxmenu" hidden></div>
 
 <script>
-const CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
+window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
 const EXP_API_BASE = '/docs/api';
 const EXP_EDITOR = '/docs/editor';
 const EXP_DOWNLOAD = '/docs/download';

@@ -16,6 +16,7 @@
         <?php if (!empty($sudoMode)): ?>
         <span class="tag-sudo">sudo -s</span>
         <?php endif; ?>
+        <span class="text-muted" title="会话内容将被录制用于审计">● 录制中</span>
         <span id="terminal-status" class="term-status">正在连接...</span>
     </div>
     <div class="term-actions">
