@@ -31,7 +31,7 @@ $renderTable = function (array $list): void {
 };
 render_machine_browser($machines, $groups, $renderTable);
 ?>
-<script src="/js/sudo-modal.js"></script>
+<script src="<?= asset('/js/sudo-modal.js') ?>"></script>
 <script>
 async function openSudoTerminal(id, name) {
     const pwd = await askSudoPassword(name);

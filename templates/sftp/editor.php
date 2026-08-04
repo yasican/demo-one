@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e(basename($path)) ?> - <?= e($machine['name']) ?></title>
-    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
 </head>
 <body class="editor-page">
 <div class="term-topbar">
@@ -35,6 +35,7 @@
 <div id="image-container" hidden>
     <img id="image-view" alt="<?= e(basename($path)) ?>">
 </div>
+<div id="excel-container" hidden></div>
 <div class="exp-statusbar" id="statusbar">加载中...</div>
 
 <script>
@@ -43,11 +44,12 @@ const MACHINE_ID = <?= (int)$machine['id'] ?>;
 const FILE_PATH = <?= json_encode($path) ?>;
 const DOWNLOAD_URL = '/sftp/download?machine_id=<?= (int)$machine['id'] ?>&path=<?= urlencode($path) ?>';
 const MONACO_BASE = '/vendor/monaco/vs';
+const XLSX_LIB = <?= json_encode(asset('/vendor/xlsx/xlsx.full.min.js')) ?>;
 const CAN_WRITE = <?= \Bastion\Perm::has('action.sftp.write') ? 'true' : 'false' ?>;
 const CAN_DOWNLOAD = <?= \Bastion\Perm::has('action.sftp.download') ? 'true' : 'false' ?>;
 const SUDO_MODE = <?= !empty($sudoMode) ? 'true' : 'false' ?>;
 </script>
-<script src="/vendor/monaco/vs/loader.js"></script>
-<script src="/js/editor.js"></script>
+<script src="<?= asset('/vendor/monaco/vs/loader.js') ?>"></script>
+<script src="<?= asset('/js/editor.js') ?>"></script>
 </body>
 </html>

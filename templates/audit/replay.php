@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>会话回放 #<?= (int)$sessionId ?> - SmartFill - ECU</title>
-    <link rel="stylesheet" href="/css/app.css">
-    <link rel="stylesheet" href="/vendor/asciinema/asciinema-player.css">
+    <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
+    <link rel="stylesheet" href="<?= asset('/vendor/asciinema/asciinema-player.css') ?>">
 </head>
 <body class="editor-page">
 <div class="term-topbar">
@@ -18,7 +18,7 @@
     </div>
 </div>
 <div id="player-wrap" style="flex:1;min-height:0;background:#000;"></div>
-<script src="/vendor/asciinema/asciinema-player.min.js"></script>
+<script src="<?= asset('/vendor/asciinema/asciinema-player.min.js') ?>"></script>
 <script>
 AsciinemaPlayer.create('/audit/replay/cast?session_id=<?= (int)$sessionId ?>', document.getElementById('player-wrap'), {
     fit: 'width',

@@ -62,6 +62,20 @@ class SftpService
         throw new \RuntimeException('sudo 执行失败' . ($clean !== '' ? ': ' . $clean : ''));
     }
 
+    public static function sudoExecCapture(SFTP $sftp, string $command, string $password): string
+    {
+        $started = $sftp->exec('sudo -S -p "" ' . $command, false);
+        if ($started === false) {
+            throw new \RuntimeException('无法执行远程命令');
+        }
+        $sftp->write($password . "\n", SSH2::CHANNEL_EXEC);
+        $output = (string)$sftp->read('', SSH2::READ_SIMPLE, SSH2::CHANNEL_EXEC);
+        if (preg_match('/incorrect password|Sorry, try again|authentication failure/i', $output)) {
+            throw new \RuntimeException('sudo 密码错误');
+        }
+        return $output;
+    }
+
     public static function isPermissionError(SFTP $sftp): bool
     {
         $errors = $sftp->getSFTPErrors();

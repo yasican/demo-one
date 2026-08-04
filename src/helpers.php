@@ -18,6 +18,13 @@ function e(?string $s): string
     return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 }
 
+function asset(string $path): string
+{
+    $full = __DIR__ . '/../public' . $path;
+    $v = is_file($full) ? (int)filemtime($full) : time();
+    return $path . '?v=' . $v;
+}
+
 function redirect(string $path): void
 {
     header('Location: ' . $path);
@@ -105,6 +112,7 @@ function render_machine_browser(array $machines, array $groups, callable $render
     }
     echo '<div class="mach-layout">';
     echo '<div class="mach-nav">';
+    echo '<input type="text" class="mach-search" placeholder="搜索名称 / IP 模糊匹配">';
     echo '<div class="mach-nav-item active" data-gids="all" data-title="' . e($allLabel) . '">'
         . '<span class="nav-name">' . e($allLabel) . '</span>'
         . '<span class="nav-count">' . count($machines) . '</span></div>';

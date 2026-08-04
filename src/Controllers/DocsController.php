@@ -149,13 +149,16 @@ class DocsController
                     continue;
                 }
                 $full = $dir . '/' . $name;
-                $st = @lstat($full);
+                $st = @stat($full);
+                if ($st === false) {
+                    $st = @lstat($full);
+                }
                 if ($st === false) {
                     continue;
                 }
                 $items[] = [
                     'name' => $name,
-                    'is_dir' => is_dir($full) && !is_link($full),
+                    'is_dir' => is_dir($full),
                     'size' => (int)$st['size'],
                     'mtime' => (int)$st['mtime'],
                 ];
@@ -310,6 +313,100 @@ class DocsController
         }
     }
 
+    public static function apiSearch(): void
+    {
+        Auth::requireLogin();
+        $q = trim((string)($_GET['q'] ?? ''));
+        if ($q === '' || strlen($q) > 100) {
+            json_out(['ok' => false, 'message' => '关键字不合法'], 400);
+        }
+        try {
+            $target = self::targetUser();
+            $base = self::baseDir($target['username']);
+            $vpath = self::virtualPath((string)($_GET['path'] ?? '.'));
+            $dir = self::resolve($base, $vpath);
+            if (!is_dir($dir)) {
+                throw new \RuntimeException('这不是一个目录');
+            }
+            $iter = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::UNIX_PATHS)
+            );
+            $iter->setMaxDepth(4);
+            $results = [];
+            foreach ($iter as $file) {
+                if (mb_stripos($file->getFilename(), $q) === false) {
+                    continue;
+                }
+                $rel = ltrim(substr($file->getPathname(), strlen($base)), '/');
+                $results[] = [
+                    'path' => $rel,
+                    'name' => $file->getFilename(),
+                    'is_dir' => $file->isDir(),
+                ];
+                if (count($results) >= 100) {
+                    break;
+                }
+            }
+            AuditLog::operation(Auth::user()['id'], 'docs.search', $target['username'], $vpath . ' <- ' . $q);
+            json_out(['ok' => true, 'path' => $vpath, 'results' => $results]);
+        } catch (\Throwable $e) {
+            json_out(['ok' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public static function apiMove(): void
+    {
+        Auth::requireLogin();
+        $paths = $_POST['paths'] ?? [];
+        $targetDir = (string)($_POST['target'] ?? '');
+        if (!is_array($paths) || empty($paths) || $targetDir === '') {
+            json_out(['ok' => false, 'message' => '参数不合法'], 400);
+        }
+        try {
+            $target = self::targetUser();
+            $base = self::baseDir($target['username']);
+            $destDir = self::resolve($base, $targetDir);
+            if (!is_dir($destDir)) {
+                throw new \RuntimeException('目标不是目录');
+            }
+            $moved = 0;
+            $errors = [];
+            foreach ($paths as $p) {
+                $p = (string)$p;
+                try {
+                    $src = self::resolve($base, $p);
+                    if ($src === $base) {
+                        throw new \RuntimeException('非法路径');
+                    }
+                    $name = basename($src);
+                    if (dirname($src) === $destDir) {
+                        continue;
+                    }
+                    if (str_starts_with($destDir . '/', $src . '/')) {
+                        throw new \RuntimeException('不能移动到自身内部');
+                    }
+                    $dest = $destDir . '/' . $name;
+                    if (file_exists($dest)) {
+                        throw new \RuntimeException('目标已存在同名项');
+                    }
+                    if (!@rename($src, $dest)) {
+                        throw new \RuntimeException('移动失败');
+                    }
+                    $moved++;
+                } catch (\Throwable $e) {
+                    $errors[] = "$p: " . $e->getMessage();
+                }
+            }
+            AuditLog::operation(Auth::user()['id'], 'docs.move', $target['username'], implode(',', array_map('strval', $paths)) . ' -> ' . self::virtualPath($targetDir));
+            if ($errors && $moved === 0) {
+                json_out(['ok' => false, 'message' => implode('; ', $errors)], 500);
+            }
+            json_out(['ok' => true, 'moved' => $moved, 'errors' => $errors]);
+        } catch (\Throwable $e) {
+            json_out(['ok' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
     public static function apiRead(): void
     {
         Auth::requireLogin();
@@ -322,8 +419,8 @@ class DocsController
                 throw new \RuntimeException('文件不存在');
             }
             $size = (int)filesize($file);
-            if ($size > 2 * 1024 * 1024) {
-                json_out(['ok' => false, 'message' => '文件超过 2MB，不支持在线编辑，请下载查看', 'too_large' => true], 400);
+            if ($size > 50 * 1024 * 1024) {
+                json_out(['ok' => false, 'message' => '文件超过 50MB，不支持在线编辑，请下载查看', 'too_large' => true], 400);
             }
             $content = $size === 0 ? '' : (string)file_get_contents($file);
             $sample = substr($content, 0, 8192);
@@ -352,8 +449,8 @@ class DocsController
         if ($content === false) {
             json_out(['ok' => false, 'message' => '内容编码错误'], 400);
         }
-        if (strlen($content) > 2 * 1024 * 1024) {
-            json_out(['ok' => false, 'message' => '内容超过 2MB'], 400);
+        if (strlen($content) > 50 * 1024 * 1024) {
+            json_out(['ok' => false, 'message' => '内容超过 50MB'], 400);
         }
         try {
             $target = self::targetUser();

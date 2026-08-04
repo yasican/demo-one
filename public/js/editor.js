@@ -67,6 +67,50 @@
         return IMAGE_EXTS.includes(ext);
     }
 
+    function excelMode() {
+        return ['xlsx', 'xls'].includes(ext);
+    }
+
+    function loadXlsxLib() {
+        return new Promise((resolve) => {
+            if (window.XLSX) {
+                resolve(true);
+                return;
+            }
+            const s = document.createElement('script');
+            s.src = XLSX_LIB;
+            s.onload = () => resolve(true);
+            s.onerror = () => resolve(false);
+            document.head.appendChild(s);
+        });
+    }
+
+    function renderExcel(wb) {
+        const wrap = document.getElementById('excel-container');
+        wrap.hidden = false;
+        const tabs = wb.SheetNames.map((n, i) =>
+            '<button class="btn btn-sm' + (i === 0 ? ' active' : '') + '" data-sheet="' + i + '">' + escHtml(n) + '</button>'
+        ).join('');
+        wrap.innerHTML = '<div class="xlsx-tabs">' + tabs + '</div><div class="xlsx-sheet"></div>';
+        const sheetEl = wrap.querySelector('.xlsx-sheet');
+        const show = (i) => {
+            const ws = wb.Sheets[wb.SheetNames[i]];
+            sheetEl.innerHTML = window.XLSX.utils.sheet_to_html(ws);
+            wrap.querySelectorAll('.xlsx-tabs .btn').forEach((b, j) => b.classList.toggle('active', j === i));
+            const range = window.XLSX.utils.decode_range(ws['!ref'] || 'A1');
+            statusbarEl.textContent = 'Excel 预览 · ' + wb.SheetNames[i] + ' · ' + (range.e.r + 1) + ' 行 · 只读';
+        };
+        wrap.querySelectorAll('.xlsx-tabs .btn').forEach(b =>
+            b.addEventListener('click', () => show(parseInt(b.dataset.sheet, 10))));
+        show(0);
+    }
+
+    function escHtml(s) {
+        const d = document.createElement('div');
+        d.textContent = s;
+        return d.innerHTML;
+    }
+
     function b64decode(b64) {
         const bin = atob(b64);
         const bytes = new Uint8Array(bin.length);
@@ -268,6 +312,29 @@
             statusbarEl.textContent = '无法加载图片，可尝试下载查看';
         };
         setStatus('加载中...');
+    } else if (excelMode()) {
+        (async () => {
+            document.getElementById('editor-toolbar').style.display = 'none';
+            containerEl.style.display = 'none';
+            setStatus('加载中...');
+            const ok = await loadXlsxLib();
+            if (!ok) {
+                setStatus('Excel 组件加载失败', 'error');
+                statusbarEl.textContent = 'Excel 组件加载失败，可点击右上角下载查看';
+                return;
+            }
+            try {
+                const res = await fetch(DOWNLOAD_URL);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const buf = await res.arrayBuffer();
+                const wb = window.XLSX.read(buf, { type: 'array' });
+                renderExcel(wb);
+                setStatus('已加载', 'connected');
+            } catch (err) {
+                setStatus('Excel 解析失败', 'error');
+                statusbarEl.textContent = 'Excel 解析失败，可点击右上角下载查看';
+            }
+        })();
     } else {
         loadFile();
     }

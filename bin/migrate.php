@@ -187,12 +187,25 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS services (
     updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 )");
 
+// Per-user quick directories for the file manager.
+$pdo->exec("CREATE TABLE IF NOT EXISTS quick_dirs (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    machine_id INT NOT NULL REFERENCES machines(id) ON DELETE CASCADE,
+    name VARCHAR(128) NOT NULL DEFAULT '',
+    path VARCHAR(512) NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    UNIQUE (user_id, machine_id, path)
+)");
+
 // Grant the services page permission to every role that already has page permissions.
 $roleIds = $pdo->query("SELECT DISTINCT role_id FROM role_permissions WHERE perm_code LIKE 'page.%'")->fetchAll(\PDO::FETCH_COLUMN);
 $insPerm = $pdo->prepare('INSERT INTO role_permissions (role_id, perm_code) VALUES (:r, :c) ON CONFLICT DO NOTHING');
 foreach ($roleIds as $rid) {
     $insPerm->execute(['r' => $rid, 'c' => 'page.services']);
     $insPerm->execute(['r' => $rid, 'c' => 'page.docs']);
+    $insPerm->execute(['r' => $rid, 'c' => 'page.quickdirs']);
 }
 
 // Allow admin/user to force-close active SSH sessions from the dashboard.

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($machine['name']) ?> - 工作区</title>
-    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
 </head>
 <body class="workspace-page">
@@ -42,6 +42,7 @@
         <button class="btn btn-sm btn-danger" data-action="delete" disabled>删除</button>
         <span class="exp-sep"></span>
         <button class="btn btn-sm" data-action="refresh">刷新</button>
+        <input type="text" id="filter-input" class="filter-input" placeholder="筛选当前目录，回车递归搜索" title="输入即时筛选当前目录，回车递归搜索，Esc 清除">
     </div>
 
     <div class="exp-address">
@@ -81,7 +82,7 @@
 <script>
 window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
 const MACHINE_ID = <?= (int)$machine['id'] ?>;
-const HOME_PATH = <?= json_encode('/home/' . $machine['ssh_user']) ?>;
+const HOME_PATH = <?= json_encode(!empty($startPath) ? $startPath : '/home/' . $machine['ssh_user']) ?>;
 const USER_PERMS = <?= json_encode(\Bastion\Perm::all()) ?>;
 const WS_TOKEN = <?= json_encode($token) ?>;
 const SUDO_MODE = <?= !empty($sudoMode) ? 'true' : 'false' ?>;
@@ -94,11 +95,11 @@ const WS_URL = (location.port === '8080')
 <?php if ($canTerminal): ?>
 <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
-<script src="/js/terminal.js"></script>
+<script src="<?= asset('/js/terminal.js') ?>"></script>
 <?php endif; ?>
 <?php if ($canFiles): ?>
-<script src="/js/explorer.js"></script>
+<script src="<?= asset('/js/explorer.js') ?>"></script>
 <?php endif; ?>
-<script src="/js/workspace.js"></script>
+<script src="<?= asset('/js/workspace.js') ?>"></script>
 </body>
 </html>

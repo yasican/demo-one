@@ -27,6 +27,10 @@
     let selected = new Set();
     let lastClickedIndex = -1;
     let expandedTreeNodes = {};
+    let filterText = '';
+    let searchMode = false;
+    let searchResults = [];
+    let searchQ = '';
 
     const listEl = document.getElementById('filelist');
     const breadcrumbEl = document.getElementById('breadcrumb');
@@ -36,6 +40,7 @@
     const uploadInput = document.getElementById('upload-input');
     const emptyTip = document.getElementById('empty-tip');
     const listwrap = document.getElementById('listwrap');
+    const filterInput = document.getElementById('filter-input');
 
     function can(code) {
         return USER_PERMS.includes('*') || USER_PERMS.includes(code);
@@ -91,7 +96,11 @@
 
     async function loadDir(path) {
         setStatus('加载中...');
-        const d = await api(withQs(API_BASE + '/list') + '&path=' + encodeURIComponent(path));
+        searchMode = false;
+        searchResults = [];
+        filterText = '';
+        if (filterInput) filterInput.value = '';
+        const d = await api(withQs(API_BASE + '/list?path=' + encodeURIComponent(path)));
         if (!d.ok) {
             setStatus('错误: ' + d.message);
             return false;
@@ -121,18 +130,79 @@
         });
     }
 
+    function visibleItems() {
+        if (!filterText) return items;
+        const q = filterText.toLowerCase();
+        return items.filter(it => it.name.toLowerCase().includes(q));
+    }
+
     function renderList() {
-        emptyTip.style.display = items.length === 0 ? 'block' : 'none';
+        if (searchMode) {
+            renderSearchResults();
+            return;
+        }
+        const list = visibleItems();
+        emptyTip.style.display = list.length === 0 ? 'block' : 'none';
         let html = '';
-        items.forEach((it, i) => {
+        list.forEach((it) => {
+            const i = items.indexOf(it);
             const cls = selected.has(it.name) ? ' class="selected"' : '';
-            html += '<tr' + cls + ' data-name="' + esc(it.name) + '" data-index="' + i + '" data-dir="' + (it.is_dir ? 1 : 0) + '">'
+            html += '<tr' + cls + ' draggable="true" data-name="' + esc(it.name) + '" data-index="' + i + '" data-dir="' + (it.is_dir ? 1 : 0) + '">'
                 + '<td class="col-name"><span class="file-icon">' + (it.is_dir ? ICON_DIR : ICON_FILE) + '</span><span class="file-name">' + esc(it.name) + '</span></td>'
                 + '<td class="col-size">' + (it.is_dir ? '' : fmtSize(it.size)) + '</td>'
                 + '<td class="col-time">' + fmtTime(it.mtime) + '</td>'
                 + '</tr>';
         });
         listEl.innerHTML = html;
+    }
+
+    function renderSearchResults() {
+        emptyTip.style.display = 'none';
+        let html = '';
+        searchResults.forEach((r) => {
+            html += '<tr data-spath="' + esc(r.path) + '" data-dir="' + (r.is_dir ? 1 : 0) + '">'
+                + '<td class="col-name"><span class="file-icon">' + (r.is_dir ? ICON_DIR : ICON_FILE) + '</span><span class="file-name">' + esc(r.path) + '</span></td>'
+                + '<td class="col-size"></td><td class="col-time"></td>'
+                + '</tr>';
+        });
+        if (!searchResults.length) {
+            html = '<tr><td class="text-muted" style="padding:20px">没有匹配「' + esc(searchQ) + '」的结果</td></tr>';
+        }
+        listEl.innerHTML = html;
+    }
+
+    async function doSearch() {
+        const q = filterInput.value.trim();
+        if (!q) {
+            clearSearch();
+            return;
+        }
+        setStatus('搜索中...');
+        let url = withQs(API_BASE + '/search?path=' + encodeURIComponent(currentPath) + '&q=' + encodeURIComponent(q));
+        if (typeof SUDO_MODE !== 'undefined' && SUDO_MODE) url += '&sudo=1';
+        const d = await api(url);
+        if (!d.ok) {
+            setStatus('搜索失败: ' + d.message);
+            return;
+        }
+        searchMode = true;
+        searchQ = q;
+        searchResults = d.results;
+        selected.clear();
+        renderList();
+        renderToolbar();
+        setStatus('搜索「' + q + '」：' + d.results.length + ' 个结果' + (d.results.length >= 100 ? '（已达上限）' : '') + '，Esc 返回');
+    }
+
+    function clearSearch() {
+        searchMode = false;
+        searchResults = [];
+        searchQ = '';
+        if (filterInput) filterInput.value = '';
+        filterText = '';
+        renderList();
+        renderToolbar();
+        setStatus(visibleItems().length + ' 个项目');
     }
 
     function updateSelection() {
@@ -152,43 +222,53 @@
         setStatus(total + ' 个项目' + (hasSel ? ' · 选中 ' + selected.size + ' 个' : ''));
     }
 
-    listEl.addEventListener('click', (e) => {
-        const tr = e.target.closest('tr');
-        if (!tr) return;
-        const name = tr.dataset.name;
-        const index = parseInt(tr.dataset.index, 10);
-
-        if (e.ctrlKey || e.metaKey) {
-            selected.has(name) ? selected.delete(name) : selected.add(name);
-        } else if (e.shiftKey && lastClickedIndex >= 0) {
-            const [a, b] = [Math.min(lastClickedIndex, index), Math.max(lastClickedIndex, index)];
-            selected.clear();
-            for (let i = a; i <= b; i++) selected.add(items[i].name);
-        } else {
-            selected.clear();
-            selected.add(name);
+    function openItem(tr) {
+        if (tr.dataset.spath !== undefined) {
+            const p = tr.dataset.spath;
+            if (tr.dataset.dir === '1') {
+                loadDir(joinPath(currentPath, p));
+            } else {
+                const parent = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '.';
+                loadDir(joinPath(currentPath, parent));
+            }
+            return;
         }
-        lastClickedIndex = index;
-        updateSelection();
-        renderToolbar();
-    });
-
-    function openEditor(name) {
-        let url = withQs(EDITOR_PAGE) + '&path=' + encodeURIComponent(joinPath(currentPath, name));
-        if (typeof SUDO_MODE !== 'undefined' && SUDO_MODE) url += '&sudo=1';
-        window.open(url, '_blank');
-    }
-
-    listEl.addEventListener('dblclick', (e) => {
-        const tr = e.target.closest('tr');
-        if (!tr) return;
         const it = items[parseInt(tr.dataset.index, 10)];
+        if (!it) return;
         if (it.is_dir) {
             loadDir(joinPath(currentPath, it.name));
         } else {
             openEditor(it.name);
         }
+    }
+
+    listEl.addEventListener('click', (e) => {
+        const tr = e.target.closest('tr');
+        if (!tr) return;
+        if (e.ctrlKey || e.metaKey || e.shiftKey) {
+            if (tr.dataset.spath !== undefined) return;
+            const name = tr.dataset.name;
+            const index = parseInt(tr.dataset.index, 10);
+            if (e.ctrlKey || e.metaKey) {
+                selected.has(name) ? selected.delete(name) : selected.add(name);
+            } else if (e.shiftKey && lastClickedIndex >= 0) {
+                const [a, b] = [Math.min(lastClickedIndex, index), Math.max(lastClickedIndex, index)];
+                selected.clear();
+                for (let i = a; i <= b; i++) selected.add(items[i].name);
+            }
+            lastClickedIndex = index;
+            updateSelection();
+            renderToolbar();
+            return;
+        }
+        openItem(tr);
     });
+
+    function openEditor(name) {
+        let url = withQs(EDITOR_PAGE + '?path=' + encodeURIComponent(joinPath(currentPath, name)));
+        if (typeof SUDO_MODE !== 'undefined' && SUDO_MODE) url += '&sudo=1';
+        window.open(url, '_blank');
+    }
 
     listwrap.addEventListener('click', (e) => {
         if (e.target === listwrap || e.target === listEl || e.target.id === 'empty-tip') {
@@ -202,7 +282,7 @@
         names.forEach((name, i) => {
             setTimeout(() => {
                 const a = document.createElement('a');
-                a.href = withQs(DOWNLOAD_PAGE) + '&path=' + encodeURIComponent(joinPath(currentPath, name));
+                a.href = withQs(DOWNLOAD_PAGE + '?path=' + encodeURIComponent(joinPath(currentPath, name)));
                 a.download = name;
                 document.body.appendChild(a);
                 a.click();
@@ -254,6 +334,7 @@
                 api(API_BASE + '/rename', body).then(d => {
                     if (!d.ok) alert('重命名失败: ' + d.message);
                     loadDir(currentPath);
+                    refreshTree();
                 });
             } else {
                 renderList();
@@ -302,6 +383,7 @@
                 api(API_BASE + '/mkdir', body).then(d => {
                     if (!d.ok) alert('创建失败: ' + d.message);
                     loadDir(currentPath);
+                    refreshTree();
                 });
             } else {
                 tr.remove();
@@ -335,6 +417,7 @@
             if (!d.ok) alert('上传失败: ' + d.message);
             else if (d.errors && d.errors.length) alert('部分失败:\n' + d.errors.join('\n'));
             loadDir(currentPath);
+            refreshTree();
         };
         xhr.onerror = () => { alert('上传失败: 网络错误'); loadDir(currentPath); };
         xhr.send(fd);
@@ -433,7 +516,7 @@
     });
 
     async function loadTreeDir(container, path, depth) {
-        const d = await api(withQs(API_BASE + '/list') + '&path=' + encodeURIComponent(path));
+        const d = await api(withQs(API_BASE + '/list?path=' + encodeURIComponent(path)));
         if (!d.ok) return;
         const dirs = d.items.filter(it => it.is_dir);
         dirs.forEach(it => {
@@ -448,40 +531,65 @@
         });
     }
 
+    function collapseNode(toggle) {
+        const node = toggle.parentElement;
+        const full = toggle.dataset.full;
+        toggle.classList.remove('open');
+        toggle.textContent = '▸';
+        let next = node.nextElementSibling;
+        const depth = parseInt(node.dataset.depth || '0', 10);
+        while (next && parseInt(next.dataset.depth || '0', 10) > depth) {
+            const toRemove = next;
+            next = next.nextElementSibling;
+            toRemove.remove();
+        }
+        delete expandedTreeNodes[full];
+    }
+
+    async function expandNode(toggle) {
+        const node = toggle.parentElement;
+        const full = toggle.dataset.full;
+        toggle.classList.add('open');
+        toggle.textContent = '▾';
+        const depth = parseInt(node.dataset.depth || '0', 10);
+        let insertAfter = node;
+        await loadTreeDir({
+            appendChild: (child) => {
+                child.dataset.depth = depth + 1;
+                insertAfter.after(child);
+                insertAfter = child;
+            }
+        }, full, depth + 1);
+        expandedTreeNodes[full] = true;
+    }
+
+    async function refreshTree() {
+        const expanded = Object.keys(expandedTreeNodes)
+            .filter(p => p !== '/')
+            .sort((a, b) => a.split('/').length - b.split('/').length);
+        await initTree();
+        for (const full of expanded) {
+            const toggle = treeEl.querySelector('.tree-toggle[data-full="' + CSS.escape(full) + '"]');
+            if (toggle && !toggle.classList.contains('open')) {
+                await expandNode(toggle);
+            }
+        }
+    }
+
     treeEl.addEventListener('click', async (e) => {
         const toggle = e.target.closest('.tree-toggle');
-        const nameEl = e.target.closest('.tree-name');
         if (toggle) {
-            const full = toggle.dataset.full;
-            const node = toggle.parentElement;
             if (toggle.classList.contains('open')) {
-                toggle.classList.remove('open');
-                toggle.textContent = '▸';
-                let next = node.nextElementSibling;
-                const depth = parseInt(node.dataset.depth || '0', 10);
-                while (next && parseInt(next.dataset.depth || '0', 10) > depth) {
-                    const toRemove = next;
-                    next = next.nextElementSibling;
-                    toRemove.remove();
-                }
-                delete expandedTreeNodes[full];
+                collapseNode(toggle);
             } else {
-                toggle.classList.add('open');
-                toggle.textContent = '▾';
-                const depth = parseInt(node.dataset.depth || '0', 10);
-                const holder = document.createElement('div');
-                let insertAfter = node;
-                await loadTreeDir({
-                    appendChild: (child) => {
-                        child.dataset.depth = depth + 1;
-                        insertAfter.after(child);
-                        insertAfter = child;
-                    }
-                }, full, depth + 1);
-                expandedTreeNodes[full] = true;
+                await expandNode(toggle);
             }
-        } else if (nameEl) {
-            loadDir(nameEl.dataset.full);
+        } else {
+            const node = e.target.closest('.tree-node');
+            if (node) {
+                const nameEl = node.querySelector('.tree-name');
+                if (nameEl) loadDir(nameEl.dataset.full);
+            }
         }
     });
 
@@ -509,8 +617,8 @@
         if (e.target.tagName === 'INPUT') return;
         if (window.FILES_VIEW_ACTIVE === false) return;
         if (e.target.classList && e.target.classList.contains('xterm-helper-textarea')) return;
-        if (e.key === 'Delete' && selected.size && can('action.sftp.delete')) doDelete();
-        if (e.key === 'F2' && selected.size === 1 && can('action.sftp.rename')) doRename();
+        if (e.key === 'Delete' && selected.size && !searchMode && can('action.sftp.delete')) doDelete();
+        if (e.key === 'F2' && selected.size === 1 && !searchMode && can('action.sftp.rename')) doRename();
         if (e.key === 'F5') { e.preventDefault(); loadDir(currentPath); }
         if (e.key === 'a' && (e.ctrlKey || e.metaKey) && document.activeElement === document.body) {
             e.preventDefault();
@@ -518,6 +626,107 @@
             updateSelection();
             renderToolbar();
         }
+    });
+
+    if (filterInput) {
+        filterInput.addEventListener('input', () => {
+            if (searchMode) return;
+            filterText = filterInput.value;
+            renderList();
+            setStatus(visibleItems().length + ' / ' + items.length + ' 个项目');
+        });
+        filterInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                doSearch();
+            }
+            if (e.key === 'Escape') {
+                clearSearch();
+                filterInput.blur();
+            }
+        });
+    }
+
+    // ===== 拖拽移动 =====
+    let dragNames = null;
+
+    function clearDropHints() {
+        document.querySelectorAll('.drop-hint').forEach(el => el.classList.remove('drop-hint'));
+    }
+
+    function dropTargetInfo(e) {
+        const tr = e.target.closest('tr[data-dir="1"]');
+        if (tr && listEl.contains(tr) && tr.dataset.name) {
+            return { el: tr, path: joinPath(currentPath, tr.dataset.name) };
+        }
+        const nameEl = e.target.closest('.tree-name');
+        if (nameEl && treeEl.contains(nameEl)) {
+            return { el: nameEl.closest('.tree-node'), path: nameEl.dataset.full };
+        }
+        return null;
+    }
+
+    async function doMove(names, targetPath) {
+        const body = new URLSearchParams();
+        applyId(body);
+        names.forEach(n => body.append('paths[]', joinPath(currentPath, n)));
+        body.set('target', targetPath);
+        if (typeof SUDO_MODE !== 'undefined' && SUDO_MODE) body.set('sudo', '1');
+        setStatus('移动中...');
+        const d = await api(API_BASE + '/move', body);
+        if (!d.ok) {
+            alert('移动失败: ' + d.message);
+        } else if (d.errors && d.errors.length) {
+            alert('部分失败:\n' + d.errors.join('\n'));
+        }
+        await loadDir(currentPath);
+        refreshTree();
+    }
+
+    listEl.addEventListener('dragstart', (e) => {
+        const tr = e.target.closest('tr');
+        if (!tr || tr.dataset.spath !== undefined || !tr.dataset.name) return;
+        if (!can(ACTION_PERM.rename)) return;
+        const name = tr.dataset.name;
+        if (selected.has(name)) {
+            dragNames = [...selected];
+        } else {
+            dragNames = [name];
+            selected.clear();
+            selected.add(name);
+            updateSelection();
+            renderToolbar();
+        }
+        e.dataTransfer.setData('text/plain', dragNames.join('\n'));
+        e.dataTransfer.effectAllowed = 'move';
+    });
+
+    listEl.addEventListener('dragend', () => {
+        dragNames = null;
+        clearDropHints();
+    });
+
+    document.addEventListener('dragover', (e) => {
+        if (!dragNames) return;
+        const t = dropTargetInfo(e);
+        clearDropHints();
+        if (t) {
+            e.preventDefault();
+            t.el.classList.add('drop-hint');
+        }
+    });
+
+    document.addEventListener('drop', async (e) => {
+        if (!dragNames) return;
+        const t = dropTargetInfo(e);
+        clearDropHints();
+        if (!t) return;
+        e.preventDefault();
+        const names = dragNames.filter(n => joinPath(currentPath, n) !== t.path);
+        dragNames = null;
+        if (!names.length) return;
+        if (t.path === currentPath) return;
+        await doMove(names, t.path);
     });
 
     initTree();

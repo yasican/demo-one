@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($machine['name']) ?> - SmartFill - ECU (Edge Control Unit)</title>
-    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
 </head>
 <body class="terminal-page">
@@ -37,6 +37,6 @@ const WS_URL = (location.port === '8080')
     ? 'ws://' + location.hostname + ':8081/terminal'
     : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/terminal-ws';
 </script>
-<script src="/js/terminal.js"></script>
+<script src="<?= asset('/js/terminal.js') ?>"></script>
 </body>
 </html>

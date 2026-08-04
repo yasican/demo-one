@@ -15,6 +15,7 @@ class Permissions
                 'page.dbadmin' => '数据库',
                 'page.services' => '服务',
                 'page.docs' => '我的文件',
+                'page.quickdirs' => '快捷目录',
                 'page.audit' => '审计中心',
             ],
             '按钮权限' => [

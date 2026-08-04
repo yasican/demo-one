@@ -69,6 +69,7 @@ class WorkspaceController
             'sudoMode' => $sudoMode,
             'sudoPassword' => $sudoPassword,
             'initialView' => $view,
+            'startPath' => trim((string)($_GET['path'] ?? '')),
             'canTerminal' => $canTerminal,
             'canFiles' => $canFiles,
         ]);

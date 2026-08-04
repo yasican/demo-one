@@ -96,7 +96,8 @@ class SftpController
         } elseif (($_GET['sudo'] ?? '') === '1') {
             $sudoMode = isset($_SESSION['sftp_sudo'][(int)$machine['id']]);
         }
-        view_raw('sftp/explorer', ['machine' => $machine, 'sudoMode' => $sudoMode]);
+        $startPath = trim((string)($_GET['path'] ?? ''));
+        view_raw('sftp/explorer', ['machine' => $machine, 'sudoMode' => $sudoMode, 'startPath' => $startPath]);
     }
 
     public static function editor(): void
@@ -137,8 +138,8 @@ class SftpController
                 throw new \RuntimeException('这是一个目录');
             }
             $size = (int)$stat['size'];
-            if ($size > 2 * 1024 * 1024) {
-                json_out(['ok' => false, 'message' => '文件超过 2MB，不支持在线编辑，请下载查看', 'too_large' => true], 400);
+            if ($size > 50 * 1024 * 1024) {
+                json_out(['ok' => false, 'message' => '文件超过 50MB，不支持在线编辑，请下载查看', 'too_large' => true], 400);
             }
             $content = $size === 0 ? '' : $sftp->get($path);
             if ($content === false) {
@@ -178,8 +179,8 @@ class SftpController
         if ($content === false) {
             json_out(['ok' => false, 'message' => '内容编码错误'], 400);
         }
-        if (strlen($content) > 2 * 1024 * 1024) {
-            json_out(['ok' => false, 'message' => '内容超过 2MB'], 400);
+        if (strlen($content) > 50 * 1024 * 1024) {
+            json_out(['ok' => false, 'message' => '内容超过 50MB'], 400);
         }
         try {
             $sftp = self::connectOrFail($machine);
@@ -228,11 +229,25 @@ class SftpController
                 if ($name === '.' || $name === '..') {
                     continue;
                 }
+                $type = $attrs['type'] ?? 0;
+                $isDir = $type === NET_SFTP_TYPE_DIRECTORY;
+                $size = (int)($attrs['size'] ?? 0);
+                $mtime = (int)($attrs['mtime'] ?? 0);
+                if ($type === NET_SFTP_TYPE_SYMLINK) {
+                    $targetStat = $sftp->stat(rtrim($realpath, '/') . '/' . $name);
+                    if ($targetStat !== false) {
+                        $isDir = ($targetStat['type'] ?? 0) === NET_SFTP_TYPE_DIRECTORY;
+                        if (!$isDir) {
+                            $size = (int)($targetStat['size'] ?? $size);
+                            $mtime = (int)($targetStat['mtime'] ?? $mtime);
+                        }
+                    }
+                }
                 $items[] = [
                     'name' => $name,
-                    'is_dir' => ($attrs['type'] ?? 0) === NET_SFTP_TYPE_DIRECTORY,
-                    'size' => (int)($attrs['size'] ?? 0),
-                    'mtime' => (int)($attrs['mtime'] ?? 0),
+                    'is_dir' => $isDir,
+                    'size' => $size,
+                    'mtime' => $mtime,
                 ];
             }
             usort($items, fn($a, $b) => ($b['is_dir'] <=> $a['is_dir']) ?: strnatcasecmp($a['name'], $b['name']));
@@ -326,8 +341,12 @@ class SftpController
                     } catch (\Throwable $e) {
                         $errors[] = "$p: " . $e->getMessage();
                     }
-                } elseif (!$sftp->delete($p, true)) {
-                    $errors[] = "$p: 删除失败";
+                } else {
+                    $lst = $sftp->lstat($p);
+                    $isLink = $lst !== false && ($lst['type'] ?? 0) === NET_SFTP_TYPE_SYMLINK;
+                    if (!$sftp->delete($p, !$isLink)) {
+                        $errors[] = "$p: 删除失败";
+                    }
                 }
             }
             AuditLog::operation(Auth::user()['id'], $sudoPassword !== null ? 'sftp.delete.sudo' : 'sftp.delete', $machine['name'], implode(', ', array_map('strval', $paths)));
@@ -393,6 +412,115 @@ class SftpController
         }
     }
 
+    public static function apiSearch(): void
+    {
+        Auth::requireLogin();
+        $machine = self::authorizedMachine();
+        if (!$machine) {
+            json_out(['ok' => false, 'message' => '无权访问该机器'], 403);
+        }
+        $path = (string)($_GET['path'] ?? '.');
+        $q = trim((string)($_GET['q'] ?? ''));
+        if ($q === '' || strlen($q) > 100) {
+            json_out(['ok' => false, 'message' => '关键字不合法'], 400);
+        }
+        try {
+            $sftp = self::connectOrFail($machine);
+            $realpath = $sftp->realpath($path) ?: $path;
+            $keyword = str_replace(['*', '?', '[', ']', '\\'], '', $q);
+            $pattern = '*' . $keyword . '*';
+            $cmd = '{ find ' . escapeshellarg($realpath) . ' -maxdepth 5 -type d -iname ' . escapeshellarg($pattern)
+                . ' -exec printf \'d %s\n\' {} + ; find ' . escapeshellarg($realpath)
+                . ' -maxdepth 5 ! -type d -iname ' . escapeshellarg($pattern)
+                . ' -exec printf \'f %s\n\' {} + ; } 2>/dev/null | head -100';
+            $sudoPassword = self::sudoPasswordFor($machine);
+            $out = $sudoPassword !== null
+                ? SftpService::sudoExecCapture($sftp, $cmd, $sudoPassword)
+                : (string)$sftp->exec($cmd);
+            $basePrefix = rtrim($realpath, '/') . '/';
+            $results = [];
+            foreach (preg_split('/\r?\n/', trim($out)) as $line) {
+                if (strlen($line) < 3 || ($line[0] !== 'd' && $line[0] !== 'f')) {
+                    continue;
+                }
+                $full = substr($line, 2);
+                $rel = str_starts_with($full, $basePrefix) ? substr($full, strlen($basePrefix)) : $full;
+                $results[] = [
+                    'path' => $rel,
+                    'name' => basename($rel),
+                    'is_dir' => $line[0] === 'd',
+                ];
+            }
+            AuditLog::operation(Auth::user()['id'], 'sftp.search', $machine['name'], $realpath . ' <- ' . $q);
+            json_out(['ok' => true, 'path' => $realpath, 'results' => $results]);
+        } catch (\Throwable $e) {
+            json_out(['ok' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public static function apiMove(): void
+    {
+        Auth::requireLogin();
+        $machine = self::authorizedMachine();
+        if (!$machine) {
+            json_out(['ok' => false, 'message' => '无权访问该机器'], 403);
+        }
+        $paths = $_POST['paths'] ?? [];
+        $targetDir = (string)($_POST['target'] ?? '');
+        if (!is_array($paths) || empty($paths) || $targetDir === '') {
+            json_out(['ok' => false, 'message' => '参数不合法'], 400);
+        }
+        $targetDir = '/' . trim($targetDir, '/');
+        if ($targetDir !== '/') {
+            $targetDir = rtrim($targetDir, '/');
+        }
+        try {
+            $sftp = self::connectOrFail($machine);
+            $sudoPassword = self::sudoPasswordFor($machine);
+            $moved = 0;
+            $errors = [];
+            foreach ($paths as $p) {
+                $p = (string)$p;
+                if ($p === '' || $p === '/') {
+                    $errors[] = "$p: 非法路径";
+                    continue;
+                }
+                $name = basename($p);
+                $dest = ($targetDir === '/' ? '' : $targetDir) . '/' . $name;
+                if (dirname($p) === $targetDir) {
+                    continue;
+                }
+                if ($dest === $p || str_starts_with($dest, $p . '/')) {
+                    $errors[] = "$name: 不能移动到自身内部";
+                    continue;
+                }
+                if ($sftp->stat($dest) !== false) {
+                    $errors[] = "$name: 目标已存在同名项";
+                    continue;
+                }
+                if ($sudoPassword !== null) {
+                    try {
+                        SftpService::sudoExec($sftp, 'mv -- ' . escapeshellarg($p) . ' ' . escapeshellarg($dest), $sudoPassword);
+                    } catch (\Throwable $e) {
+                        $errors[] = "$name: " . $e->getMessage();
+                        continue;
+                    }
+                } elseif (!$sftp->rename($p, $dest)) {
+                    $errors[] = "$name: 移动失败";
+                    continue;
+                }
+                $moved++;
+            }
+            AuditLog::operation(Auth::user()['id'], $sudoPassword !== null ? 'sftp.move.sudo' : 'sftp.move', $machine['name'], implode(',', array_map('strval', $paths)) . ' -> ' . $targetDir);
+            if ($errors && $moved === 0) {
+                json_out(['ok' => false, 'message' => implode('; ', $errors)], 500);
+            }
+            json_out(['ok' => true, 'moved' => $moved, 'errors' => $errors]);
+        } catch (\Throwable $e) {
+            json_out(['ok' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
     public static function download(): void
     {
         Auth::requireLogin();
@@ -407,15 +535,23 @@ class SftpController
         }
         try {
             $sftp = self::connectOrFail($machine);
-            $data = $sftp->get($path);
-            if ($data === false) {
-                throw new \RuntimeException('读取失败');
+            $stat = $sftp->stat($path);
+            if (!$stat || ($stat['type'] ?? 0) === NET_SFTP_TYPE_DIRECTORY) {
+                throw new \RuntimeException('文件不存在');
             }
             AuditLog::operation(Auth::user()['id'], 'sftp.download', $machine['name'], $path);
+            $sftp->setTimeout(60);
             header('Content-Type: application/octet-stream');
             header('Content-Disposition: attachment; filename="' . basename($path) . '"');
-            header('Content-Length: ' . strlen($data));
-            echo $data;
+            header('Content-Length: ' . (int)$stat['size']);
+            while (ob_get_level()) {
+                ob_end_clean();
+            }
+            $out = fopen('php://output', 'wb');
+            if ($out === false || !$sftp->get($path, $out)) {
+                throw new \RuntimeException('读取失败');
+            }
+            fclose($out);
             exit;
         } catch (\Throwable $e) {
             http_response_code(500);

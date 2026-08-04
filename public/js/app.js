@@ -1,3 +1,25 @@
+function applyMachFilter(wrap) {
+    const searchEl = wrap.querySelector('.mach-search');
+    const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+    const active = wrap.querySelector('.mach-nav-item.active');
+    const gids = active ? active.dataset.gids : 'all';
+    const gidSet = gids === 'all' ? null : new Set(gids.split(','));
+    let visible = 0;
+    wrap.querySelectorAll('tr[data-gid]').forEach(tr => {
+        const groupOk = q !== '' ? true : (gidSet === null || gidSet.has(tr.dataset.gid));
+        const textOk = q === '' || tr.textContent.toLowerCase().includes(q);
+        const show = groupOk && textOk;
+        tr.style.display = show ? '' : 'none';
+        if (show) visible++;
+    });
+    const title = wrap.querySelector('.mach-current');
+    if (title) {
+        const unit = title.dataset.unit || '台';
+        const name = q !== '' ? '搜索结果' : (active ? active.dataset.title : '');
+        title.textContent = name + '（' + visible + ' ' + unit + '）';
+    }
+}
+
 document.addEventListener('click', function (e) {
     const toggle = e.target.closest('.nav-toggle');
     if (toggle) {
@@ -12,17 +34,13 @@ document.addEventListener('click', function (e) {
     if (!wrap) return;
     wrap.querySelectorAll('.mach-nav-item').forEach(i => i.classList.remove('active'));
     item.classList.add('active');
-    const gids = item.dataset.gids;
-    const gidSet = gids === 'all' ? null : new Set(gids.split(','));
-    wrap.querySelectorAll('tr[data-gid]').forEach(tr => {
-        tr.style.display = (gidSet === null || gidSet.has(tr.dataset.gid)) ? '' : 'none';
-    });
-    const title = wrap.querySelector('.mach-current');
-    if (title) {
-        const visible = [...wrap.querySelectorAll('tr[data-gid]')].filter(tr => tr.style.display !== 'none').length;
-        const unit = title.dataset.unit || '台';
-        title.textContent = item.dataset.title + '（' + visible + ' ' + unit + '）';
-    }
+    applyMachFilter(wrap);
+});
+
+document.addEventListener('input', function (e) {
+    if (!e.target.classList || !e.target.classList.contains('mach-search')) return;
+    const wrap = e.target.closest('.mach-layout');
+    if (wrap) applyMachFilter(wrap);
 });
 
 document.addEventListener('change', function (e) {

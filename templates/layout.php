@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($title ?? 'SmartFill - ECU') ?> - SmartFill - ECU (Edge Control Unit)</title>
-    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
 </head>
 <body>
 <?php $currentUser = \Bastion\Auth::user(); ?>
@@ -18,6 +18,7 @@
     <?php if (\Bastion\Perm::has('page.dbadmin')): ?><a href="/db">数据库</a><?php endif; ?>
     <?php if (\Bastion\Perm::has('page.services')): ?><a href="/services">服务</a><?php endif; ?>
     <?php if (\Bastion\Perm::has('page.docs')): ?><a href="/docs" target="_blank">我的文件</a><?php endif; ?>
+    <?php if (\Bastion\Perm::has('page.quickdirs')): ?><a href="/quickdirs">快捷目录</a><?php endif; ?>
     <?php if ($currentUser['role'] === 'admin'): ?>
     <a href="/users">用户</a>
     <a href="/machines">机器</a>
@@ -48,6 +49,6 @@
     <?php require $content; ?>
 </main>
 <script>window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;</script>
-<script src="/js/app.js"></script>
+<script src="<?= asset('/js/app.js') ?>"></script>
 </body>
 </html>

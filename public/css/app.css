@@ -1,5 +1,7 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif;
     background: #0f1420;
@@ -236,6 +238,19 @@ body.explorer-page {
     opacity: 0.4;
     cursor: default;
 }
+.filter-input {
+    margin-left: auto;
+    width: 240px;
+    padding: 5px 10px;
+    background: #0f1420;
+    border: 1px solid #2c3854;
+    border-radius: 6px;
+    color: #dde3ee;
+    font-size: 13px;
+    font-family: inherit;
+}
+.filter-input:focus { outline: none; border-color: #5b9dff; }
+.filter-input::placeholder { color: #5a6a85; }
 .exp-sep {
     width: 1px;
     height: 20px;
@@ -289,7 +304,7 @@ body.explorer-page {
     align-items: center;
     gap: 4px;
     padding: 3px 8px;
-    cursor: default;
+    cursor: pointer;
     white-space: nowrap;
 }
 .tree-node:hover { background: #1c2438; }
@@ -342,6 +357,8 @@ body.explorer-page {
 .exp-table tbody tr:hover { background: #1c2438; }
 .exp-table tbody tr.selected { background: #2a4a7f; }
 .exp-table tbody tr.selected:hover { background: #32548c; }
+.drop-hint { background: #2a4a7f !important; outline: 1px dashed #5b9dff; outline-offset: -1px; }
+.exp-table tbody tr[draggable="true"] { cursor: grab; }
 .col-name { display: flex; align-items: center; gap: 8px; }
 .col-size { width: 110px; color: #8b96ab; }
 .col-time { width: 170px; color: #8b96ab; }
@@ -377,6 +394,36 @@ body.explorer-page {
     border-top: 1px solid #232c44;
     color: #8b96ab;
     font-size: 12px;
+}
+
+/* ===== Excel 预览 ===== */
+#excel-container {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: #0f1420;
+}
+.xlsx-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 8px 12px;
+    background: #161d2e;
+    border-bottom: 1px solid #232c44;
+    flex-wrap: wrap;
+}
+.xlsx-tabs .btn.active { background: #2a4a7f; color: #fff; border-color: #2a4a7f; }
+.xlsx-sheet {
+    flex: 1;
+    overflow: auto;
+    padding: 12px;
+}
+.xlsx-sheet table { border-collapse: collapse; font-size: 13px; }
+.xlsx-sheet td, .xlsx-sheet th {
+    border: 1px solid #2c3854;
+    padding: 4px 10px;
+    color: #dde3ee;
+    white-space: pre;
 }
 
 .ctx-menu {
@@ -507,6 +554,19 @@ body.editor-page {
     max-height: 75vh;
     overflow: auto;
 }
+.mach-search {
+    width: 100%;
+    margin-bottom: 6px;
+    padding: 6px 10px;
+    background: #0f1420;
+    border: 1px solid #2c3854;
+    border-radius: 8px;
+    color: #dde3ee;
+    font-size: 13px;
+    font-family: inherit;
+}
+.mach-search:focus { outline: none; border-color: #5b9dff; }
+.mach-search::placeholder { color: #5a6a85; }
 .mach-nav-item {
     display: flex;
     align-items: center;

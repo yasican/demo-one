@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>我的文件 - SmartFill - ECU (Edge Control Unit)</title>
-    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
 </head>
 <body class="explorer-page">
 <div class="term-topbar">
@@ -38,6 +38,7 @@
     <button class="btn btn-sm btn-danger" data-action="delete" disabled>删除</button>
     <span class="exp-sep"></span>
     <button class="btn btn-sm" data-action="refresh">刷新</button>
+    <input type="text" id="filter-input" class="filter-input" placeholder="筛选当前目录，回车递归搜索" title="输入即时筛选当前目录，回车递归搜索，Esc 清除">
 </div>
 
 <div class="exp-address">
@@ -73,6 +74,6 @@ const USER_PERMS = ['*'];
 const SUDO_MODE = false;
 const HOME_PATH = '/';
 </script>
-<script src="/js/explorer.js"></script>
+<script src="<?= asset('/js/explorer.js') ?>"></script>
 </body>
 </html>
