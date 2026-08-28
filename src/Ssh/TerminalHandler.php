@@ -181,7 +181,7 @@ class TerminalHandler implements MessageComponentInterface
                 try {
                     $state['ssh']->setTimeout(5);
                     $state['ssh']->write($input, SSH2::CHANNEL_SHELL);
-                    $state['ssh']->setTimeout(0.05);
+                    $state['ssh']->setTimeout(0.005);
                     $this->trackInput($state, $input);
                 } catch (\Throwable $e) {
                     $state['dead'] = true;
@@ -256,7 +256,7 @@ class TerminalHandler implements MessageComponentInterface
             if (!$ssh->openShell()) {
                 throw new \RuntimeException('Failed to open shell');
             }
-            $ssh->setTimeout(0.05);
+            $ssh->setTimeout(0.005);
 
             if ($sudoMode) {
                 $ssh->write("sudo -s\n", SSH2::CHANNEL_SHELL);

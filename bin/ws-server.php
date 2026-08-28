@@ -23,7 +23,7 @@ $server = IoServer::factory(
 
 $webSocket->enableKeepAlive($server->loop, 30);
 
-$server->loop->addPeriodicTimer(0.1, function () use ($handler) {
+$server->loop->addPeriodicTimer(0.05, function () use ($handler) {
     $handler->pumpAll();
 });
 
