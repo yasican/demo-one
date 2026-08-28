@@ -17,10 +17,19 @@ class TerminalHandler implements MessageComponentInterface
     public function onOpen(ConnectionInterface $conn): void
     {
         $this->sessions[$conn->resourceId] = [
+            'rid' => $conn->resourceId,
             'conn' => $conn,
             'authed' => false,
             'ssh' => null,
             'sessionId' => null,
+            'uid' => null,
+            'machineId' => null,
+            'sudoMode' => false,
+            'detached' => false,
+            'detachedAt' => 0,
+            'dead' => false,
+            'forceClosed' => false,
+            'replay' => '',
             'inputBuffer' => '',
             'escPending' => '',
             'altScreen' => false,
@@ -71,6 +80,76 @@ class TerminalHandler implements MessageComponentInterface
         }
     }
 
+    private function endSessionState(array &$state): void
+    {
+        if (!empty($state['sessionId'])) {
+            try {
+                AuditLog::endSession((int)$state['sessionId']);
+            } catch (\Throwable $e) {
+            }
+            $state['sessionId'] = null;
+        }
+        if (!empty($state['ssh'])) {
+            try {
+                $state['ssh']->disconnect();
+            } catch (\Throwable $e) {
+            }
+            $state['ssh'] = null;
+        }
+        $this->recClose($state);
+    }
+
+    private function appendReplay(array &$state, string $out): void
+    {
+        $state['replay'] .= $out;
+        if (strlen($state['replay']) > 65536) {
+            $state['replay'] = substr($state['replay'], -65536);
+        }
+    }
+
+    private function attachDetached(ConnectionInterface $conn, string $key, int $uid, int $machineId, bool $sudoMode, int $cols, int $rows): bool
+    {
+        foreach ($this->sessions as $rid => $old) {
+            if (empty($old['authed']) || empty($old['ssh']) || !empty($old['dead']) || !empty($old['forceClosed'])) {
+                continue;
+            }
+            if ((int)$old['uid'] !== $uid || (int)$old['machineId'] !== $machineId || (bool)$old['sudoMode'] !== $sudoMode) {
+                continue;
+            }
+            if (!hash_equals($old['resumeKey'], $key)) {
+                continue;
+            }
+            if (!$old['detached']) {
+                // The old socket may not have timed out yet.
+                $conn->send(json_encode(['type' => 'error', 'code' => 'resume_pending']));
+                $conn->close();
+                return true;
+            }
+            if (time() - (int)$old['detachedAt'] > 300) {
+                continue;
+            }
+            $old['rid'] = $conn->resourceId;
+            $old['conn'] = $conn;
+            $old['detached'] = false;
+            $old['detachedAt'] = 0;
+            try {
+                $old['ssh']->sendWindowChange($cols, $rows);
+                $this->recWrite($old, 'r', $cols . 'x' . $rows);
+            } catch (\Throwable $e) {
+            }
+            $this->sessions[$conn->resourceId] = $old;
+            unset($this->sessions[$rid]);
+            $conn->send(json_encode(['type' => 'ready', 'resume' => $key]));
+            fwrite(STDERR, 'terminal attach session=' . (int)$old['sessionId'] . ' rid=' . $conn->resourceId . "\n");
+            if ($old['replay'] !== '') {
+                $conn->send(json_encode(['type' => 'data', 'data' => base64_encode($old['replay'])]));
+                $this->sessions[$conn->resourceId]['replay'] = '';
+            }
+            return true;
+        }
+        return false;
+    }
+
     public function onMessage(ConnectionInterface $from, $msg): void
     {
         $state = &$this->sessions[$from->resourceId];
@@ -105,6 +184,7 @@ class TerminalHandler implements MessageComponentInterface
                     $state['ssh']->setTimeout(0.05);
                     $this->trackInput($state, $input);
                 } catch (\Throwable $e) {
+                    $state['dead'] = true;
                     $from->close();
                 }
             }
@@ -162,6 +242,15 @@ class TerminalHandler implements MessageComponentInterface
                 return;
             }
 
+            $sudoMode = !empty($data['sudo']);
+            $key = $data['resume'] ?? '';
+            if ($key !== '') {
+                if (!is_string($key) || !$this->attachDetached($conn, $key, (int)$user['id'], $machineId, $sudoMode, $cols, $rows)) {
+                    $this->fail($conn, '原会话已结束，请重新连接');
+                }
+                return;
+            }
+
             $ssh = SshService::connect($machine);
             $ssh->setWindowSize($cols, $rows);
             if (!$ssh->openShell()) {
@@ -169,7 +258,6 @@ class TerminalHandler implements MessageComponentInterface
             }
             $ssh->setTimeout(0.05);
 
-            $sudoMode = !empty($data['sudo']);
             if ($sudoMode) {
                 $ssh->write("sudo -s\n", SSH2::CHANNEL_SHELL);
                 $state['sudoPhase'] = 1;
@@ -183,9 +271,18 @@ class TerminalHandler implements MessageComponentInterface
             $state['authed'] = true;
             $state['ssh'] = $ssh;
             $state['sessionId'] = $sessionId;
+            $state['resumeKey'] = bin2hex(random_bytes(24));
+            $state['uid'] = (int)$user['id'];
+            $state['machineId'] = $machineId;
+            $state['sudoMode'] = $sudoMode;
+            $state['detached'] = false;
+            $state['detachedAt'] = 0;
+            $state['dead'] = false;
+            $state['forceClosed'] = false;
+            $state['replay'] = '';
             $this->recOpen($state, $sessionId, $cols, $rows);
 
-            $conn->send(json_encode(['type' => 'ready']));
+            $conn->send(json_encode(['type' => 'ready', 'resume' => $state['resumeKey']]));
         } catch (\Throwable $e) {
             $this->fail($conn, 'SSH: ' . $e->getMessage());
         }
@@ -294,11 +391,17 @@ class TerminalHandler implements MessageComponentInterface
             return;
         }
         $ids = array_map('intval', $ids);
-        foreach ($this->sessions as $state) {
+        foreach ($this->sessions as $id => &$state) {
             if (empty($state['authed']) || empty($state['sessionId'])) {
                 continue;
             }
             if (!in_array((int)$state['sessionId'], $ids, true)) {
+                continue;
+            }
+            $state['forceClosed'] = true;
+            if (!empty($state['detached'])) {
+                $this->endSessionState($state);
+                unset($this->sessions[$id]);
                 continue;
             }
             try {
@@ -306,6 +409,22 @@ class TerminalHandler implements MessageComponentInterface
             } catch (\Throwable $e) {
             }
             $state['conn']->close();
+        }
+    }
+
+    public function reapDetached(int $ttl = 300): void
+    {
+        $now = time();
+        foreach ($this->sessions as $id => &$state) {
+            if (empty($state['detached'])) {
+                continue;
+            }
+            if ($now - (int)$state['detachedAt'] <= $ttl) {
+                continue;
+            }
+            fwrite(STDERR, 'terminal reap detached session=' . (int)($state['sessionId'] ?? 0) . "\n");
+            $this->endSessionState($state);
+            unset($this->sessions[$id]);
         }
     }
 
@@ -318,7 +437,13 @@ class TerminalHandler implements MessageComponentInterface
             try {
                 $out = $state['ssh']->read('', SSH2::READ_SIMPLE, SSH2::CHANNEL_SHELL);
             } catch (\Throwable $e) {
-                $state['conn']->close();
+                $state['dead'] = true;
+                if (!empty($state['detached'])) {
+                    $this->endSessionState($state);
+                    unset($this->sessions[$id]);
+                } else {
+                    $state['conn']->close();
+                }
                 continue;
             }
             if (($state['sudoPhase'] ?? 0) === 1) {
@@ -362,9 +487,13 @@ class TerminalHandler implements MessageComponentInterface
                     $state['escPending'] = '';
                 }
                 $this->recWrite($state, 'o', $out);
-                try {
-                    $state['conn']->send(json_encode(['type' => 'data', 'data' => base64_encode($out)]));
-                } catch (\Throwable $e) {
+                if (!empty($state['detached'])) {
+                    $this->appendReplay($state, $out);
+                } else {
+                    try {
+                        $state['conn']->send(json_encode(['type' => 'data', 'data' => base64_encode($out)]));
+                    } catch (\Throwable $e) {
+                    }
                 }
             }
         }
@@ -373,20 +502,18 @@ class TerminalHandler implements MessageComponentInterface
     public function onClose(ConnectionInterface $conn): void
     {
         $state = $this->sessions[$conn->resourceId] ?? null;
-        if ($state && $state['sessionId']) {
-            try {
-                AuditLog::endSession($state['sessionId']);
-            } catch (\Throwable $e) {
-            }
-        }
-        if ($state && $state['ssh']) {
-            try {
-                $state['ssh']->disconnect();
-            } catch (\Throwable $e) {
-            }
+        if ($state && !empty($state['authed']) && !empty($state['ssh']) && empty($state['dead']) && empty($state['forceClosed'])) {
+            // A later WebSocket can reuse this resource ID.
+            $state['detached'] = true;
+            $state['detachedAt'] = time();
+            $state['conn'] = null;
+            $this->sessions['detached:' . $state['sessionId']] = $state;
+            unset($this->sessions[$conn->resourceId]);
+            fwrite(STDERR, 'terminal detach session=' . (int)($state['sessionId'] ?? 0) . ' rid=' . $conn->resourceId . "\n");
+            return;
         }
         if ($state) {
-            $this->recClose($state);
+            $this->endSessionState($this->sessions[$conn->resourceId]);
         }
         unset($this->sessions[$conn->resourceId]);
     }

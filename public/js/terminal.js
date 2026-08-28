@@ -10,6 +10,32 @@
     let ws = null;
     let authed = false;
     let started = false;
+    let resumeKey = '';
+    let retryTimer;
+    let retryUntil = 0;
+    let delay = 1000;
+    let leaving = false;
+
+    function retryDetached() {
+        if (!resumeKey || leaving || !login.hidden) return false;
+        if (!retryUntil) retryUntil = Date.now() + 300000;
+        if (Date.now() + delay >= retryUntil) return false;
+        setStatus('连接中断，正在恢复原会话…', 'error');
+        retryTimer = setTimeout(() => {
+            if (leaving) return;
+            if (Date.now() < retryUntil) return connect();
+            reconnect.hidden = false;
+            setStatus('恢复超时，请重新连接', 'error');
+        }, delay);
+        delay = Math.min(10000, delay * 2);
+        return true;
+    }
+
+    window.addEventListener('beforeunload', () => {
+        leaving = true;
+        clearTimeout(retryTimer);
+        if (ws) ws.close();
+    });
     const reconnect = document.getElementById('btn-reconnect');
     const login = document.getElementById('term-login');
 
@@ -99,9 +125,11 @@
         reconnect.hidden = true;
         login.hidden = true;
         setStatus('正在连接…');
+        let fatal = false;
         let failed = false;
         let expired = false;
         function fail(message) {
+            if (resumeKey && !fatal && login.hidden) return;
             failed = true;
             setStatus(message, 'error');
             term.writeln('\r\n\x1b[31m[连接失败] ' + message + '\x1b[0m');
@@ -139,6 +167,7 @@
                 const result = await response.json();
                 if (socket.readyState !== WebSocket.OPEN) return;
                 if (!response.ok || !result.token) {
+                    fatal = response.status < 500;
                     fail(result.message || '登录验证失败');
                     socket.close();
                     return;
@@ -147,7 +176,8 @@
                 socket.send(JSON.stringify({
                     token: result.token, machine_id: MACHINE_ID,
                     cols: term.cols, rows: term.rows,
-                    sudo: SUDO_MODE ? 1 : 0, sudo_password: SUDO_PASSWORD
+                    resume: resumeKey, sudo: SUDO_MODE ? 1 : 0,
+                    sudo_password: resumeKey ? '' : SUDO_PASSWORD
                 }));
             } catch {
                 if (socket.readyState !== WebSocket.OPEN) return;
@@ -162,6 +192,9 @@
             if (msg.type === 'ready') {
                 clearTimeout(timeout);
                 authed = true;
+                resumeKey = msg.resume || '';
+                retryUntil = 0;
+                delay = 1000;
                 setStatus('已连接', 'connected');
                 sendResize();
                 term.focus();
@@ -169,7 +202,8 @@
                 term.write(Uint8Array.from(atob(msg.data), c => c.charCodeAt(0)));
             } else if (msg.type === 'error') {
                 expired = !authed && !retried && msg.message === 'Token expired';
-                if (!expired) fail(msg.message);
+                fatal = !expired && msg.code !== 'resume_pending';
+                if (fatal) fail(msg.message);
                 socket.close();
             }
         };
@@ -179,7 +213,9 @@
             request.abort();
             ws = null;
             authed = false;
+            if (leaving) return;
             if (expired) return connect(true);
+            if (!fatal && retryDetached()) return;
             if (!login.hidden) {
                 setStatus('登录已失效，请重新登录', 'error');
             } else if (!failed) {
@@ -198,6 +234,10 @@
         if (document.getElementById('view-terminal')?.hidden) {
             document.querySelector('[data-view="terminal"]').click();
         }
+        clearTimeout(retryTimer);
+        resumeKey = '';
+        retryUntil = 0;
+        delay = 1000;
         term.reset();
         connect();
     });

@@ -22,11 +22,14 @@ function workspace(status = 200) {
     }
     let terminal;
     const window = { CSRF_TOKEN: 'csrf', addEventListener(event, callback) { this[event] = callback; } };
+    const timers = new Map();
     const context = {
         window, document: { documentElement: { dataset: { theme: 'dark' } }, getElementById: element, addEventListener() {} },
         INITIAL_VIEW: 'files', MACHINE_ID: 1, WS_URL: 'ws://test',
         SUDO_MODE: false, SUDO_PASSWORD: '', WebSocket: Socket,
-        AbortController, URLSearchParams, setTimeout, clearTimeout,
+        AbortController, URLSearchParams,
+        setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+        clearTimeout(fn) { timers.delete(fn); },
         requestAnimationFrame() {},
         Terminal: class {
             constructor(options) { terminal = this; this.options = options; }
@@ -43,7 +46,7 @@ function workspace(status = 200) {
     vm.runInNewContext(readFileSync(__dirname + '/../public/js/terminal.js', 'utf8'), context);
     element('view-terminal').hidden = false;
     return {
-        sockets, requests, element, open: window.terminalEnsure,
+        timers, sockets, requests, element, open: window.terminalEnsure,
         changeTheme(theme) {
             context.document.documentElement.dataset.theme = theme;
             window.themechange();
@@ -105,4 +108,25 @@ test('changing themes keeps the authenticated terminal connected', async () => {
     assert.equal(w.sockets.length, 1);
     assert.equal(w.requests.length, 1);
     socket.close();
+});
+
+test('network loss resumes the same SSH session with a fresh token; forced close stops retries', async () => {
+    const w = workspace();
+    w.open();
+    const first = w.sockets[0];
+    await first.onopen();
+    first.receive({ type: 'ready', resume: 'session-1' });
+    first.close();
+    const [[retry, delay]] = w.timers;
+    assert.equal(delay, 1000);
+    w.timers.delete(retry);
+    retry();
+    const second = w.sockets[1];
+    await second.onopen();
+    assert.equal(second.sent[0].token, 'ticket-2');
+    assert.equal(second.sent[0].resume, 'session-1');
+    second.receive({ type: 'ready', resume: 'session-1' });
+    second.receive({ type: 'error', message: '会话已被管理员关闭' });
+    assert.equal(w.timers.size, 0);
+    assert.equal(w.element('btn-reconnect').hidden, false);
 });

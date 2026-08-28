@@ -31,5 +31,9 @@ $server->loop->addPeriodicTimer(2, function () use ($handler) {
     $handler->closeFlaggedSessions();
 });
 
+$server->loop->addPeriodicTimer(30, function () use ($handler) {
+    $handler->reapDetached();
+});
+
 echo "WebSocket terminal server listening on 0.0.0.0:{$port}\n";
 $server->run();
