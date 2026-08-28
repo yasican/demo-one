@@ -285,6 +285,37 @@ class SftpController
         }
     }
 
+    public static function apiCreate(): void
+    {
+        Auth::requireLogin();
+        $machine = self::authorizedMachine();
+        if (!$machine) {
+            json_out(['ok' => false, 'message' => '无权访问该机器'], 403);
+        }
+        $path = (string)($_POST['path'] ?? '.');
+        $name = trim((string)($_POST['name'] ?? ''));
+        if ($name === '' || str_contains($name, '/') || str_contains($name, "\0")) {
+            json_out(['ok' => false, 'message' => '文件名不合法'], 400);
+        }
+        try {
+            $sftp = self::connectOrFail($machine);
+            $target = rtrim($path, '/') . '/' . $name;
+            if ($sftp->stat($target) !== false) {
+                json_out(['ok' => false, 'message' => '文件已存在'], 409);
+            }
+            $sudoPassword = self::sudoPasswordFor($machine);
+            if ($sudoPassword !== null) {
+                SftpService::sudoExec($sftp, 'touch -- ' . escapeshellarg($target), $sudoPassword);
+            } elseif (!$sftp->put($target, '')) {
+                throw new \RuntimeException(self::sftpError($sftp, '创建失败'));
+            }
+            AuditLog::operation(Auth::user()['id'], $sudoPassword !== null ? 'sftp.create.sudo' : 'sftp.create', $machine['name'], $target);
+            json_out(['ok' => true]);
+        } catch (\Throwable $e) {
+            json_out(['ok' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
     public static function apiRename(): void
     {
         Auth::requireLogin();

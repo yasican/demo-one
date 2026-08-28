@@ -183,6 +183,11 @@ foreach ($roleIds as $rid) {
     $insPerm->execute(['r' => $rid, 'c' => 'page.quickdirs']);
 }
 
+$sftpWriteRoleIds = $pdo->query("SELECT DISTINCT role_id FROM role_permissions WHERE perm_code IN ('action.sftp.upload', 'action.sftp.mkdir')")->fetchAll(\PDO::FETCH_COLUMN);
+foreach ($sftpWriteRoleIds as $rid) {
+    $insPerm->execute(['r' => $rid, 'c' => 'action.sftp.create']);
+}
+
 // Allow admin/user to force-close active SSH sessions from the dashboard.
 $pdo->exec("ALTER TABLE ssh_sessions ADD COLUMN IF NOT EXISTS force_close BOOLEAN NOT NULL DEFAULT FALSE");
 

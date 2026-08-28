@@ -20,6 +20,7 @@ class Permissions
             '按钮权限' => [
                 'action.terminal.open' => '打开终端',
                 'action.sftp.upload' => '文件上传',
+                'action.sftp.create' => '新建文件',
                 'action.sftp.download' => '文件下载',
                 'action.sftp.delete' => '文件删除',
                 'action.sftp.mkdir' => '新建文件夹',

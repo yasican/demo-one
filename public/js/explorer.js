@@ -4,6 +4,7 @@
     const EDITOR_PAGE = (typeof EXP_EDITOR !== 'undefined') ? EXP_EDITOR : '/sftp/editor';
     const DOWNLOAD_PAGE = (typeof EXP_DOWNLOAD !== 'undefined') ? EXP_DOWNLOAD : '/sftp/download';
     const EXTRA_USER = (typeof EXP_USER !== 'undefined') ? EXP_USER : '';
+    const ALLOW_CREATE = (typeof EXP_ALLOW_CREATE !== 'undefined') && EXP_ALLOW_CREATE;
 
     function idParams() {
         const p = [];
@@ -48,6 +49,7 @@
     const ACTION_PERM = {
         upload: 'action.sftp.upload',
         mkdir: 'action.sftp.mkdir',
+        create: 'action.sftp.create',
         download: 'action.sftp.download',
         rename: 'action.sftp.rename',
         delete: 'action.sftp.delete'
@@ -396,6 +398,45 @@
         input.addEventListener('blur', () => finish(true));
     }
 
+    function doCreateFile() {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = '新建文件.txt';
+        input.className = 'rename-input';
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td class="col-name"><span class="file-icon">' + ICON_FILE + '</span></td><td></td><td></td>';
+        tr.querySelector('.file-icon').after(input);
+        listEl.prepend(tr);
+        input.focus();
+        input.select();
+
+        let done = false;
+        const finish = (submit) => {
+            if (done) return;
+            done = true;
+            const name = input.value.trim();
+            if (submit && name) {
+                const body = new URLSearchParams();
+                applyId(body);
+                body.set('path', currentPath);
+                body.set('name', name);
+                if (typeof SUDO_MODE !== 'undefined' && SUDO_MODE) body.set('sudo', '1');
+                api(API_BASE + '/create', body).then(d => {
+                    if (!d.ok) alert('创建失败: ' + d.message);
+                    loadDir(currentPath);
+                    refreshTree();
+                });
+            } else {
+                tr.remove();
+            }
+        };
+        input.addEventListener('keydown', ev => {
+            if (ev.key === 'Enter') finish(true);
+            if (ev.key === 'Escape') finish(false);
+        });
+        input.addEventListener('blur', () => finish(true));
+    }
+
     function doUpload(files) {
         if (!files.length) return;
         const fd = new FormData();
@@ -429,6 +470,7 @@
         switch (btn.dataset.action) {
             case 'upload': uploadInput.click(); break;
             case 'mkdir': doMkdir(); break;
+            case 'create': doCreateFile(); break;
             case 'download': downloadFiles(selectedNames().filter(n => !items.find(it => it.name === n).is_dir)); break;
             case 'rename': doRename(); break;
             case 'delete': doDelete(); break;
@@ -507,6 +549,7 @@
             showCtxMenu(e.clientX, e.clientY, entries);
         } else {
             const entries = [];
+            if (ALLOW_CREATE && can('action.sftp.create')) entries.push({ label: '新建文件', fn: doCreateFile });
             if (can('action.sftp.mkdir')) entries.push({ label: '新建文件夹', fn: doMkdir });
             if (can('action.sftp.upload')) entries.push({ label: '上传文件', fn: () => uploadInput.click() });
             if (entries.length) entries.push('-');

@@ -26,6 +26,7 @@
 <div class="exp-toolbar" id="toolbar">
     <button class="btn btn-sm" data-action="upload">上传</button>
     <button class="btn btn-sm" data-action="mkdir">新建文件夹</button>
+    <button class="btn btn-sm" data-action="create">新建文件</button>
     <span class="exp-sep"></span>
     <button class="btn btn-sm" data-action="download" disabled>下载</button>
     <button class="btn btn-sm" data-action="rename" disabled>重命名</button>
@@ -63,6 +64,7 @@ window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
 const MACHINE_ID = <?= (int)$machine['id'] ?>;
 const HOME_PATH = <?= json_encode(!empty($startPath) ? $startPath : '/home/' . $machine['ssh_user']) ?>;
 const USER_PERMS = <?= json_encode(\Bastion\Perm::all()) ?>;
+const EXP_ALLOW_CREATE = true;
 const SUDO_MODE = <?= !empty($sudoMode) ? 'true' : 'false' ?>;
 </script>
 <script src="<?= asset('/js/explorer.js') ?>"></script>
