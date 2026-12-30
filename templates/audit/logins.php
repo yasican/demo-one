@@ -1,5 +1,5 @@
 <h1>登录日志</h1>
-<table class="table">
+<table class="table" data-record-title="1" data-record-subtitle="5">
     <thead><tr><th>ID</th><th>用户名</th><th>IP</th><th>结果</th><th>信息</th><th>时间</th></tr></thead>
     <tbody>
     <?php foreach ($logs as $l): ?>

@@ -6,7 +6,7 @@ function applyMachFilter(wrap) {
     const gidSet = gids === 'all' ? null : new Set(gids.split(','));
     let visible = 0;
     wrap.querySelectorAll('tr[data-gid]').forEach(tr => {
-        const groupOk = q !== '' ? true : (gidSet === null || gidSet.has(tr.dataset.gid));
+        const groupOk = gidSet === null || gidSet.has(tr.dataset.gid);
         const textOk = q === '' || tr.textContent.toLowerCase().includes(q);
         const show = groupOk && textOk;
         tr.style.display = show ? '' : 'none';
@@ -15,9 +15,11 @@ function applyMachFilter(wrap) {
     const title = wrap.querySelector('.mach-current');
     if (title) {
         const unit = title.dataset.unit || '台';
-        const name = q !== '' ? '搜索结果' : (active ? active.dataset.title : '');
+        const name = active ? active.dataset.title : '';
         title.textContent = name + '（' + visible + ' ' + unit + '）';
     }
+    wrap.querySelector('.no-match').hidden = visible > 0 || !wrap.querySelector('tr[data-gid]');
+    wrap.dispatchEvent(new Event('resourcesfiltered'));
 }
 
 document.addEventListener('click', function (e) {

@@ -2,7 +2,7 @@
     <h1>用户管理</h1>
     <a class="btn btn-primary" href="/users/create">新建用户</a>
 </div>
-<table class="table">
+<table class="table" data-record-title="1" data-record-subtitle="2">
     <thead>
         <tr><th>ID</th><th>用户名</th><th>角色</th><th>权限角色</th><th>状态</th><th>创建时间</th><th>操作</th></tr>
     </thead>

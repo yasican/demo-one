@@ -111,8 +111,13 @@ function render_machine_browser(array $machines, array $groups, callable $render
         }
     }
     echo '<div class="mach-layout">';
-    echo '<div class="mach-nav">';
-    echo '<input type="text" class="mach-search" placeholder="搜索名称 / IP 模糊匹配">';
+    echo '<div class="resource-tools">
+        <button class="group-picker" type="button" aria-expanded="false"><span>资源分组</span>⌄</button>
+        <label class="resource-search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12 12l5 5"/></svg>
+        <input type="search" class="mach-search" aria-label="搜索资源" placeholder="搜索名称、地址或账号"></label>
+        <div class="mach-current" aria-live="polite" data-unit="' . e($unit) . '">' . e($allLabel) . '（' . count($machines) . ' ' . e($unit) . '）</div>
+    </div>';
+    echo '<div class="mach-nav"><div class="tree-heading">资源分组</div>';
     echo '<div class="mach-nav-item active" data-gids="all" data-title="' . e($allLabel) . '">'
         . '<span class="nav-name">' . e($allLabel) . '</span>'
         . '<span class="nav-count">' . count($machines) . '</span></div>';
@@ -145,8 +150,8 @@ function render_machine_browser(array $machines, array $groups, callable $render
     }
     echo '</div>';
     echo '<div class="mach-content">';
-    echo '<div class="mach-current" data-unit="' . e($unit) . '">' . e($allLabel) . '（' . count($machines) . ' ' . e($unit) . '）</div>';
     $renderTable($machines);
+    echo '<p class="no-match" hidden>没有匹配的资源，请更换关键词或分组。</p>';
     echo '</div></div>';
 }
 

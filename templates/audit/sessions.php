@@ -1,5 +1,5 @@
 <h1>SSH 会话</h1>
-<table class="table">
+<table class="table" data-record-title="2" data-record-subtitle="5">
     <thead><tr><th>ID</th><th>用户</th><th>机器</th><th>目标地址</th><th>客户端 IP</th><th>开始</th><th>结束</th><th>操作</th></tr></thead>
     <tbody>
     <?php foreach ($sessions as $s): ?>

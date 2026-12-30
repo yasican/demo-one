@@ -13,6 +13,10 @@ $brand = '<div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fil
     <title><?= e($title ?? 'SmartFill') ?> · SmartFill ECU</title>
     <script src="<?= asset('/js/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
+    <?php if ($currentUser): ?>
+    <link rel="stylesheet" href="<?= asset('/css/console.css') ?>">
+    <script src="<?= asset('/js/console.js') ?>"></script>
+    <?php endif; ?>
 </head>
 <body class="<?= $currentUser ? 'console' : 'sign-in' ?>">
 <?php if ($currentUser):
@@ -53,6 +57,7 @@ $brand = '<div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fil
         <?php foreach ($visible as [$href, $label, , $icon]):
             $active = $currentPath === $href || str_starts_with($currentPath, $href . '/')
                 || ($href === '/audit/sessions' && $currentPath === '/audit/commands');
+            if ($active) $sectionTitle = $heading;
         ?>
         <a href="<?= e($href) ?>"<?= $active ? ' aria-current="page"' : '' ?><?= $href === '/docs' ? ' target="_blank"' : '' ?>>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="<?= e($icon) ?>"/></svg>
@@ -75,6 +80,16 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape') togg
 </script>
 <?php endif; ?>
 <main class="main">
+    <?php if ($currentUser): ?>
+    <div class="view-bar">
+        <div class="trail"><?= e($sectionTitle ?? '工作空间') ?><span>/</span><?= e($title ?? 'SmartFill') ?></div>
+        <div class="view-options" role="group" aria-label="内容布局">
+            <button type="button" data-mode="list"><svg viewBox="0 0 18 18"><path d="M2 3h14v12H2zM2 7h14M2 11h14M6 3v12"/></svg>紧凑列表</button>
+            <button type="button" data-mode="grid"><svg viewBox="0 0 18 18"><path d="M2 2h5v5H2zM11 2h5v5h-5zM2 11h5v5H2zM11 11h5v5h-5z"/></svg>资源卡片</button>
+            <button type="button" data-mode="focus"><svg viewBox="0 0 18 18"><path d="M2 3h14v12H2zM8 3v12M4 6h2M4 9h2"/></svg>分栏详情</button>
+        </div>
+    </div>
+    <?php endif; ?>
     <?php foreach (flashes() as $f): ?>
     <div class="alert alert-<?= e($f['type']) ?>"><?= e($f['message']) ?></div>
     <?php endforeach; ?>

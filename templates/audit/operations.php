@@ -1,5 +1,5 @@
 <h1>操作日志</h1>
-<table class="table">
+<table class="table" data-record-title="2" data-record-subtitle="5">
     <thead><tr><th>ID</th><th>用户</th><th>动作</th><th>对象</th><th>详情</th><th>时间</th></tr></thead>
     <tbody>
     <?php foreach ($logs as $l): ?>
