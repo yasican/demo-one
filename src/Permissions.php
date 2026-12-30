@@ -11,7 +11,6 @@ class Permissions
                 'page.dashboard' => '控制台',
                 'page.terminal' => 'Web 终端',
                 'page.sftp' => '文件传输',
-                'page.batch' => '批量命令',
                 'page.dbadmin' => '数据库',
                 'page.services' => '服务',
                 'page.docs' => '我的文件',
@@ -26,7 +25,6 @@ class Permissions
                 'action.sftp.mkdir' => '新建文件夹',
                 'action.sftp.rename' => '重命名',
                 'action.sftp.write' => '编辑保存',
-                'action.batch.run' => '批量执行',
             ],
         ];
     }

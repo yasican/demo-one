@@ -14,7 +14,6 @@
     <?php if (\Bastion\Perm::has('page.dashboard')): ?><a href="/">控制台</a><?php endif; ?>
     <?php if (\Bastion\Perm::has('page.terminal')): ?><a href="/terminal">Web 终端</a><?php endif; ?>
     <?php if (\Bastion\Perm::has('page.sftp')): ?><a href="/sftp">文件传输</a><?php endif; ?>
-    <?php if (\Bastion\Perm::has('page.batch')): ?><a href="/batch">批量命令</a><?php endif; ?>
     <?php if (\Bastion\Perm::has('page.dbadmin')): ?><a href="/db">数据库</a><?php endif; ?>
     <?php if (\Bastion\Perm::has('page.services')): ?><a href="/services">服务</a><?php endif; ?>
     <?php if (\Bastion\Perm::has('page.docs')): ?><a href="/docs" target="_blank">我的文件</a><?php endif; ?>

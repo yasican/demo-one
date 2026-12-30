@@ -55,7 +55,6 @@ class Perm
             'page.dashboard' => '/',
             'page.terminal' => '/terminal',
             'page.sftp' => '/sftp',
-            'page.batch' => '/batch',
             'page.audit' => '/audit/logins',
         ] as $code => $path) {
             if (self::has($code)) {

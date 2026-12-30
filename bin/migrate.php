@@ -76,23 +76,6 @@ CREATE TABLE IF NOT EXISTS operation_logs (
     created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS batch_tasks (
-    id SERIAL PRIMARY KEY,
-    user_id INT NOT NULL REFERENCES users(id),
-    command TEXT NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS batch_results (
-    id SERIAL PRIMARY KEY,
-    batch_id INT NOT NULL REFERENCES batch_tasks(id) ON DELETE CASCADE,
-    machine_id INT REFERENCES machines(id) ON DELETE SET NULL,
-    machine_name VARCHAR(128) DEFAULT '',
-    output TEXT DEFAULT '',
-    exit_status INT,
-    duration_ms INT DEFAULT 0
-);
-
 CREATE INDEX IF NOT EXISTS idx_commands_session ON commands(session_id);
 CREATE INDEX IF NOT EXISTS idx_ssh_sessions_user ON ssh_sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_login_logs_created ON login_logs(created_at);
@@ -109,14 +92,6 @@ ALTER TABLE ssh_sessions ADD CONSTRAINT ssh_sessions_machine_id_fkey
     FOREIGN KEY (machine_id) REFERENCES machines(id) ON DELETE SET NULL;
 UPDATE ssh_sessions s SET machine_name = m.name FROM machines m
     WHERE s.machine_id = m.id AND (s.machine_name IS NULL OR s.machine_name = '');
-
-ALTER TABLE batch_results ADD COLUMN IF NOT EXISTS machine_name VARCHAR(128) DEFAULT '';
-ALTER TABLE batch_results ALTER COLUMN machine_id DROP NOT NULL;
-ALTER TABLE batch_results DROP CONSTRAINT IF EXISTS batch_results_machine_id_fkey;
-ALTER TABLE batch_results ADD CONSTRAINT batch_results_machine_id_fkey
-    FOREIGN KEY (machine_id) REFERENCES machines(id) ON DELETE SET NULL;
-UPDATE batch_results r SET machine_name = m.name FROM machines m
-    WHERE r.machine_id = m.id AND (r.machine_name IS NULL OR r.machine_name = '');
 
 CREATE TABLE IF NOT EXISTS roles (
     id SERIAL PRIMARY KEY,

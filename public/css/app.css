@@ -148,24 +148,6 @@ h2 { font-size: 17px; margin: 24px 0 12px; }
 .card-num { font-size: 32px; font-weight: bold; color: #e94560; }
 .card-label { color: #8b96ab; margin-top: 4px; font-size: 13px; }
 
-.result-card {
-    background: #161d2e;
-    border: 1px solid #232c44;
-    border-radius: 12px;
-    margin-bottom: 16px;
-    overflow: hidden;
-}
-.result-head { display: flex; gap: 12px; align-items: center; padding: 12px 16px; background: #1c2438; }
-.result-output {
-    padding: 14px 16px;
-    font-family: Menlo, Consolas, monospace;
-    font-size: 13px;
-    white-space: pre-wrap;
-    word-break: break-all;
-    max-height: 320px;
-    overflow: auto;
-}
-
 #terminal-container {
     background: #000;
     border: 1px solid #232c44;
