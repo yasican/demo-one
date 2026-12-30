@@ -1,31 +1,26 @@
-<h1>控制台</h1>
-<div class="card-grid">
-    <div class="card">
-        <div class="card-num"><?= (int)$stats['machines'] ?></div>
-        <div class="card-label"><?= $isAdmin ? '管理机器' : '可访问机器' ?></div>
-    </div>
-    <div class="card">
-        <div class="card-num"><?= (int)$stats['dbs'] ?></div>
-        <div class="card-label">数据库实例</div>
-    </div>
-    <div class="card">
-        <div class="card-num"><?= (int)$stats['services'] ?></div>
-        <div class="card-label">服务</div>
-    </div>
-    <div class="card">
-        <div class="card-num"><?= (int)$stats['todayLogins'] ?></div>
-        <div class="card-label">今日登录</div>
-    </div>
-    <div class="card">
-        <div class="card-num"><?= (int)$stats['todayFailed'] ?></div>
-        <div class="card-label">今日登录失败</div>
-    </div>
-    <?php if ($isAdmin): ?>
-    <div class="card">
-        <div class="card-num"><?= (int)$stats['users'] ?></div>
-        <div class="card-label">用户</div>
-    </div>
+<div class="overview">
+    <div><h1>控制台</h1><p class="text-muted">资源概览与访问动态</p></div>
+    <?php if (\Bastion\Perm::has('page.terminal')): ?>
+        <a class="btn btn-primary" href="/terminal">打开 Web 终端 ↗</a>
     <?php endif; ?>
+</div>
+<div class="card-grid">
+    <?php
+    $metrics = [
+        'machines' => [$isAdmin ? '管理机器' : '可访问机器', 'M3 4h18v6H3zM3 14h18v6H3zM6 7h2M6 17h2'],
+        'dbs' => ['数据库实例', 'M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0'],
+        'services' => ['服务', 'M12 2l10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5'],
+        'todayLogins' => ['今日登录', 'M13 3h8v18h-8M2 12h14m-5-5 5 5-5 5'],
+        'todayFailed' => ['今日登录失败', 'M12 3L1 21h22zM12 10v4m0 3v.2'],
+    ];
+    if ($isAdmin) $metrics['users'] = ['用户', 'M12 12a5 5 0 1 0 0-10 5 5 0 1 0 0 10M3 22a9 7 0 0 1 18 0'];
+    foreach ($metrics as $key => [$label, $icon]): ?>
+    <div class="card" data-metric="<?= e($key) ?>">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="<?= e($icon) ?>"/></svg>
+        <div class="card-num"><?= (int)$stats[$key] ?></div>
+        <div class="card-label"><?= e($label) ?></div>
+    </div>
+    <?php endforeach; ?>
 </div>
 
 <div class="tab-bar" id="dash-tabs">

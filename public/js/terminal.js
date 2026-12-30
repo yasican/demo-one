@@ -57,7 +57,7 @@
             fontSize: 14,
             fontFamily: 'Menlo, Consolas, "Courier New", monospace',
             lineHeight: 1.2,
-            theme: { background: '#000000' }
+            theme: { background: '#080e14', foreground: '#dde9f3', cursor: '#60e4c2', selectionBackground: '#264c59' }
         });
         fit = new FitAddon.FitAddon();
         term.loadAddon(fit);

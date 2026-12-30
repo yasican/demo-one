@@ -3,7 +3,7 @@
 <?php
 $renderTable = function (array $list): void {
     ?>
-    <table class="table">
+    <table class="table host-table">
         <thead><tr><th>名称</th><th>地址</th><th>SSH 用户</th><th>操作</th></tr></thead>
         <tbody>
         <?php foreach ($list as $m): ?>
@@ -89,7 +89,7 @@ window.addEventListener('resize', closeQdMenus);
 </script>
 
 <style>
-.qd-menu { position: fixed; background: #1c2438; border: 1px solid #2c3854; border-radius: 8px; min-width: 190px; max-width: 280px; max-height: 320px; overflow-y: auto; z-index: 3000; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
-.qd-menu-item { display: block; padding: 7px 10px; border-radius: 6px; font-size: 13px; color: #c6cfdf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-a.qd-menu-item:hover { background: #2c3854; text-decoration: none; color: #dde3ee; }
+.qd-menu { position: fixed; background: var(--raised); border: 1px solid var(--edge); border-radius: 8px; min-width: 190px; max-width: 280px; max-height: 320px; overflow-y: auto; z-index: 3000; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.qd-menu-item { display: block; padding: 7px 10px; border-radius: 6px; font-size: 13px; color: #c4d0db; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+a.qd-menu-item:hover { background: var(--edge); text-decoration: none; color: var(--ink); }
 </style>

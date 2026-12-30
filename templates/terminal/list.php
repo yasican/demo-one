@@ -3,7 +3,7 @@
 <?php
 $renderTable = function (array $list): void {
     ?>
-    <table class="table">
+    <table class="table host-table">
         <thead><tr><th>名称</th><th>地址</th><th>SSH 用户</th><th>描述</th><th>操作</th></tr></thead>
         <tbody>
         <?php foreach ($list as $m): ?>

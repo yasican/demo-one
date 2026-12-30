@@ -55,21 +55,21 @@ render_machine_browser($machines, $groups, $renderTable);
 
 <style>
 .qd-machine { cursor: pointer; }
-.qd-machine.active { background: #2a4a7f; }
+.qd-machine.active { background: var(--selected); }
 .qd-panel { margin-top: 20px; }
 .qd-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 2000; }
-.qd-dialog { background: #161d2e; border: 1px solid #2c3854; border-radius: 12px; padding: 20px 24px; width: 560px; max-height: 80vh; display: flex; flex-direction: column; }
+.qd-dialog { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 20px 24px; width: 560px; max-height: 80vh; display: flex; flex-direction: column; }
 .qd-dialog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.qd-browse { border: 1px solid #2c3854; border-radius: 8px; background: #0f1420; margin-bottom: 12px; }
-.qd-crumb { padding: 8px 12px; border-bottom: 1px solid #232c44; font-size: 13px; color: #a8b3c7; }
-.qd-crumb span { cursor: pointer; color: #5b9dff; }
+.qd-browse { border: 1px solid var(--edge); border-radius: 8px; background: var(--base); margin-bottom: 12px; }
+.qd-crumb { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; color: #a7bbc6; }
+.qd-crumb span { cursor: pointer; color: var(--accent); }
 .qd-dirs { max-height: 300px; overflow: auto; padding: 6px; }
-.qd-dir-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; color: #c6cfdf; }
-.qd-dir-item:hover { background: #1c2438; }
+.qd-dir-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; color: #c4d0db; }
+.qd-dir-item:hover { background: var(--raised); }
 .qd-manual { display: flex; gap: 8px; margin-bottom: 4px; }
-.qd-manual input { flex: 1; padding: 8px 12px; background: #0f1420; border: 1px solid #2c3854; border-radius: 8px; color: #dde3ee; font-size: 13px; font-family: inherit; }
+.qd-manual input { flex: 1; padding: 8px 12px; background: var(--base); border: 1px solid var(--edge); border-radius: 8px; color: var(--ink); font-size: 13px; font-family: inherit; }
 .qd-error { color: #fca5a5; font-size: 13px; padding: 6px 0; }
-.qd-dirs .qd-status { padding: 20px; text-align: center; color: #8b96ab; font-size: 13px; }
+.qd-dirs .qd-status { padding: 20px; text-align: center; color: var(--muted); font-size: 13px; }
 </style>
 
 <script src="<?= asset('/js/sudo-modal.js') ?>"></script>
