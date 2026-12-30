@@ -14,11 +14,14 @@ $port = (int)$config['ws_port'];
 
 $handler = new TerminalHandler();
 
+$webSocket = new WsServer($handler);
 $server = IoServer::factory(
-    new HttpServer(new WsServer($handler)),
+    new HttpServer($webSocket),
     $port,
     '0.0.0.0'
 );
+
+$webSocket->enableKeepAlive($server->loop, 30);
 
 $server->loop->addPeriodicTimer(0.1, function () use ($handler) {
     $handler->pumpAll();

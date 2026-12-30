@@ -20,6 +20,8 @@
         <span id="terminal-status" class="term-status">正在连接...</span>
     </div>
     <div class="term-actions">
+        <button id="btn-reconnect" class="btn btn-sm btn-primary" hidden>重新连接</button>
+        <a href="/login" id="term-login" class="btn btn-sm btn-primary" hidden>重新登录</a>
         <button id="btn-fullscreen" class="btn btn-sm">全屏</button>
         <a class="btn btn-sm" href="/terminal">返回列表</a>
     </div>
@@ -30,7 +32,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
 <script>
 const MACHINE_ID = <?= (int)$machine['id'] ?>;
-const WS_TOKEN = <?= json_encode($token) ?>;
+window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
 const SUDO_MODE = <?= !empty($sudoMode) ? 'true' : 'false' ?>;
 const SUDO_PASSWORD = <?= json_encode($sudoPassword ?? '') ?>;
 const WS_URL = (location.port === '8080')

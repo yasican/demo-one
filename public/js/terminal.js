@@ -9,6 +9,9 @@
     let fit = null;
     let ws = null;
     let authed = false;
+    let started = false;
+    const reconnect = document.getElementById('btn-reconnect');
+    const login = document.getElementById('term-login');
 
     function setStatus(text, cls) {
         statusEl.textContent = text;
@@ -29,6 +32,24 @@
 
     window.fitTerminal = refit;
 
+    // Only real terminal activity should keep the browser session alive.
+    let lastActivity = Date.now();
+    function touchSession() {
+        if (Date.now() - lastActivity < 300000) return;
+        lastActivity = Date.now();
+        const socket = ws;
+        fetch('/terminal/api/token', {
+            method: 'POST',
+            body: new URLSearchParams({ csrf_token: window.CSRF_TOKEN, activity: '1' })
+        }).then(response => {
+            if (ws !== socket || !authed) return;
+            if (response.status === 401 || response.redirected) {
+                login.hidden = false;
+                socket.close();
+            }
+        }).catch(() => { /* A transient HTTP error need not interrupt SSH. */ });
+    }
+
     function initTerm() {
         if (term) return;
         term = new Terminal({
@@ -43,7 +64,8 @@
         term.open(containerEl);
         try { fit.fit(); } catch (e) {}
         term.onData((data) => {
-            if (ws && ws.readyState === WebSocket.OPEN) {
+            if (authed && ws && ws.readyState === WebSocket.OPEN) {
+                touchSession();
                 const bytes = new TextEncoder().encode(data);
                 let bin = '';
                 bytes.forEach(b => bin += String.fromCharCode(b));
@@ -52,55 +74,118 @@
         });
     }
 
-    function connect() {
+    function connect(retried = false) {
         if (ws) return;
-        setStatus('已建立通道，正在登录目标机...');
-        ws = new WebSocket(WS_URL);
+        started = true;
+        reconnect.hidden = true;
+        login.hidden = true;
+        setStatus('正在连接…');
+        let failed = false;
+        let expired = false;
+        function fail(message) {
+            failed = true;
+            setStatus(message, 'error');
+            term.writeln('\r\n\x1b[31m[连接失败] ' + message + '\x1b[0m');
+        }
 
-        ws.onopen = () => {
-            ws.send(JSON.stringify({
-                token: WS_TOKEN,
-                machine_id: MACHINE_ID,
-                cols: term.cols,
-                rows: term.rows,
-                sudo: (typeof SUDO_MODE !== 'undefined' && SUDO_MODE) ? 1 : 0,
-                sudo_password: (typeof SUDO_PASSWORD !== 'undefined') ? SUDO_PASSWORD : ''
-            }));
+        try {
+            ws = new WebSocket(WS_URL);
+        } catch {
+            fail('无法建立 WebSocket 连接');
+            reconnect.hidden = false;
+            return;
+        }
+        const socket = ws;
+        const request = new AbortController();
+        const timeout = setTimeout(() => {
+            fail('终端连接超时');
+            socket.close();
+        }, 45000);
+
+        socket.onopen = async () => {
+            setStatus('正在验证登录…');
+            try {
+                const response = await fetch('/terminal/api/token', {
+                    method: 'POST',
+                    body: new URLSearchParams({ csrf_token: window.CSRF_TOKEN }),
+                    signal: request.signal
+                });
+                if (socket.readyState !== WebSocket.OPEN) return;
+                if (response.status === 401 || response.redirected) {
+                    login.hidden = false;
+                    fail('登录已失效，请重新登录');
+                    socket.close();
+                    return;
+                }
+                const result = await response.json();
+                if (socket.readyState !== WebSocket.OPEN) return;
+                if (!response.ok || !result.token) {
+                    fail(result.message || '登录验证失败');
+                    socket.close();
+                    return;
+                }
+                setStatus('正在登录目标机…');
+                socket.send(JSON.stringify({
+                    token: result.token, machine_id: MACHINE_ID,
+                    cols: term.cols, rows: term.rows,
+                    sudo: SUDO_MODE ? 1 : 0, sudo_password: SUDO_PASSWORD
+                }));
+            } catch {
+                if (socket.readyState !== WebSocket.OPEN) return;
+                fail('无法获取终端凭证');
+                socket.close();
+            }
         };
 
-        ws.onmessage = (ev) => {
+        socket.onmessage = (ev) => {
             let msg;
-            try {
-                msg = JSON.parse(ev.data);
-            } catch (e) {
-                return;
-            }
+            try { msg = JSON.parse(ev.data); } catch { return; }
             if (msg.type === 'ready') {
+                clearTimeout(timeout);
                 authed = true;
                 setStatus('已连接', 'connected');
                 sendResize();
+                term.focus();
             } else if (msg.type === 'data') {
                 term.write(Uint8Array.from(atob(msg.data), c => c.charCodeAt(0)));
             } else if (msg.type === 'error') {
-                setStatus('错误: ' + msg.message, 'error');
-                term.writeln('\r\n\x1b[31m[连接失败] ' + msg.message + '\x1b[0m');
+                expired = !authed && !retried && msg.message === 'Token expired';
+                if (!expired) fail(msg.message);
+                socket.close();
             }
         };
 
-        ws.onclose = () => {
+        socket.onclose = () => {
+            clearTimeout(timeout);
+            request.abort();
+            ws = null;
             authed = false;
-            setStatus('连接已关闭', 'error');
-            term.writeln('\r\n\x1b[33m[会话已结束]\x1b[0m');
+            if (expired) return connect(true);
+            if (!login.hidden) {
+                setStatus('登录已失效，请重新登录', 'error');
+            } else if (!failed) {
+                setStatus('连接已关闭', 'error');
+                term.writeln('\r\n\x1b[33m[会话已结束]\x1b[0m');
+            }
+            reconnect.hidden = !login.hidden;
         };
 
-        ws.onerror = () => {
-            setStatus('WebSocket 连接失败', 'error');
+        socket.onerror = () => {
+            if (!failed) fail('WebSocket 连接失败');
         };
     }
 
+    reconnect.addEventListener('click', () => {
+        if (document.getElementById('view-terminal')?.hidden) {
+            document.querySelector('[data-view="terminal"]').click();
+        }
+        term.reset();
+        connect();
+    });
+
     window.terminalEnsure = function () {
         initTerm();
-        connect();
+        if (!started) connect();
         requestAnimationFrame(refit);
     };
 

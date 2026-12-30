@@ -31,6 +31,7 @@ $routes = [
     'POST /machines/test' => ['MachineController', 'test'],
     'GET /grants' => ['GrantController', 'index'],
     'POST /grants' => ['GrantController', 'save'],
+    'POST /terminal/api/token' => ['TerminalController', 'token'],
     'GET /terminal' => ['TerminalController', 'list'],
     'GET /terminal/open' => ['TerminalController', 'open'],
     'POST /terminal/open' => ['TerminalController', 'open'],
@@ -97,6 +98,7 @@ $routes = [
 
 $routePerms = [
     'GET /' => 'page.dashboard',
+    'POST /terminal/api/token' => 'action.terminal.open',
     'GET /terminal' => 'page.terminal',
     'GET /terminal/open' => 'page.terminal',
     'POST /terminal/open' => 'page.terminal',
@@ -152,6 +154,10 @@ if (!isset($routes[$key])) {
     http_response_code(404);
     echo '404 Not Found';
     exit;
+}
+
+if ($key === 'POST /terminal/api/token' && !Auth::check()) {
+    json_out(['ok' => false, 'message' => '登录已失效，请重新登录'], 401);
 }
 
 if ($method === 'POST' && !csrf_validate()) {

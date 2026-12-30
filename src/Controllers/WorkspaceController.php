@@ -8,7 +8,6 @@ use Bastion\Models\Grant;
 use Bastion\Models\Machine;
 use Bastion\Perm;
 use Bastion\Ssh\SftpService;
-use Bastion\WsToken;
 
 class WorkspaceController
 {
@@ -65,7 +64,6 @@ class WorkspaceController
 
         view_raw('workspace', [
             'machine' => $machine,
-            'token' => WsToken::generate($user['id']),
             'sudoMode' => $sudoMode,
             'sudoPassword' => $sudoPassword,
             'initialView' => $view,

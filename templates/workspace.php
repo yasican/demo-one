@@ -25,6 +25,8 @@
             <?php if ($canFiles && $canTerminal): ?><button class="btn btn-sm" data-view="split">分屏</button><?php endif; ?>
             <?php if ($canTerminal): ?><button class="btn btn-sm" data-view="terminal">终端</button><?php endif; ?>
         </div>
+        <button id="btn-reconnect" class="btn btn-sm btn-primary" hidden>重新连接</button>
+        <a href="/login" id="term-login" class="btn btn-sm btn-primary" hidden>重新登录</a>
         <button id="btn-fullscreen" class="btn btn-sm">全屏</button>
         <a class="btn btn-sm" href="<?= $initialView === 'files' ? '/sftp' : '/terminal' ?>">返回列表</a>
     </div>
@@ -84,7 +86,6 @@ window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
 const MACHINE_ID = <?= (int)$machine['id'] ?>;
 const HOME_PATH = <?= json_encode(!empty($startPath) ? $startPath : '/home/' . $machine['ssh_user']) ?>;
 const USER_PERMS = <?= json_encode(\Bastion\Perm::all()) ?>;
-const WS_TOKEN = <?= json_encode($token) ?>;
 const SUDO_MODE = <?= !empty($sudoMode) ? 'true' : 'false' ?>;
 const SUDO_PASSWORD = <?= json_encode($sudoPassword ?? '') ?>;
 const INITIAL_VIEW = <?= json_encode($initialView) ?>;

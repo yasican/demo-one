@@ -9,6 +9,17 @@ use Bastion\WsToken;
 
 class TerminalController
 {
+    public static function token(): void
+    {
+        \Bastion\Perm::require('page.terminal');
+        header('Cache-Control: no-store');
+        if (($_POST['activity'] ?? '') === '1') {
+            // Session start refreshes the PHP session timestamp on active terminal input.
+            json_out(['ok' => true]);
+        }
+        json_out(['ok' => true, 'token' => WsToken::generate((int)Auth::user()['id'])]);
+    }
+
     public static function list(): void
     {
         Auth::requireLogin();
@@ -42,7 +53,6 @@ class TerminalController
 
         view_raw('terminal/open', [
             'machine' => $machine,
-            'token' => WsToken::generate($user['id']),
             'sudoMode' => $sudoPassword !== '',
             'sudoPassword' => $sudoPassword,
         ]);
