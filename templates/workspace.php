@@ -6,9 +6,18 @@
     <title><?= e($machine['name']) ?> - 工作区</title>
     <script src="<?= asset('/js/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
+    <link rel="stylesheet" href="<?= asset('/vendor/xterm/xterm.css') ?>">
+    <link rel="stylesheet" href="<?= asset('/css/ops.css') ?>">
 </head>
-<body class="workspace-page">
+<body class="workspace-page" data-user="<?= (int)\Bastion\Auth::user()['id'] ?>">
+<?php if ($canTerminal && empty($_GET['pane'])): ?>
+<div class="tab-strip">
+    <div id="pane-tabs"></div>
+    <button type="button" class="btn btn-sm" id="new-pane" title="新建标签 Alt+N">＋ 新建标签</button>
+    <button type="button" class="btn btn-sm" id="dual-pane" title="左右分屏 Alt+S" disabled>左右分屏</button>
+</div>
+<?php endif; ?>
+<div id="panes"><div class="terminal-pane" id="first-pane">
 <div class="term-topbar">
     <div class="term-info">
         <span class="term-dot" id="term-dot"></span>
@@ -27,6 +36,7 @@
             <?php if ($canFiles && $canTerminal): ?><button class="btn btn-sm" data-view="split">分屏</button><?php endif; ?>
             <?php if ($canTerminal): ?><button class="btn btn-sm" data-view="terminal">终端</button><?php endif; ?>
         </div>
+        <?php if ($canTerminal ?? true): ?><button class="btn btn-sm" id="commands" title="常用命令 Alt+K">常用命令</button><?php endif; ?>
         <button id="btn-reconnect" class="btn btn-sm btn-primary" hidden>重新连接</button>
         <a href="/login" id="term-login" class="btn btn-sm btn-primary" hidden>重新登录</a>
         <button id="btn-fullscreen" class="btn btn-sm">全屏</button>
@@ -74,7 +84,7 @@
 
 <?php if ($canTerminal): ?>
 <div id="view-terminal"<?= $initialView === 'files' ? ' hidden' : '' ?>>
-    <div id="terminal-container"></div>
+    <div id="terminal-container"></div><div id="term-stats">未连接 · UTF-8</div>
 </div>
 <?php endif; ?>
 </div>
@@ -84,6 +94,7 @@
 <div class="ctx-menu" id="ctxmenu" hidden></div>
 <?php endif; ?>
 
+</div></div>
 <script>
 window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
 const MACHINE_ID = <?= (int)$machine['id'] ?>;
@@ -98,13 +109,15 @@ const WS_URL = (location.port === '8080')
     : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/terminal-ws';
 </script>
 <?php if ($canTerminal): ?>
-<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+<script src="<?= asset('/vendor/xterm/xterm.js') ?>"></script>
+<script src="<?= asset('/vendor/xterm/addon-fit.js') ?>"></script>
 <script src="<?= asset('/js/terminal.js') ?>"></script>
+<script src="<?= asset('/js/commands.js') ?>"></script>
 <?php endif; ?>
 <?php if ($canFiles): ?>
 <script src="<?= asset('/js/explorer.js') ?>"></script>
 <?php endif; ?>
 <script src="<?= asset('/js/workspace.js') ?>"></script>
+<?php if ($canTerminal): ?><script src="<?= asset('/js/tabs.js') ?>"></script><?php endif; ?>
 </body>
 </html>

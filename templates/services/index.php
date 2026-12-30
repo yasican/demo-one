@@ -40,5 +40,5 @@ $renderTable = function (array $list) use ($isAdmin): void {
     }
 };
 
-render_machine_browser($services, $groups, $renderTable, null, '个', '全部服务');
+render_machine_browser($services, $groups, $renderTable, null, '个', '全部服务', page: $resourcePage ?? null);
 ?>

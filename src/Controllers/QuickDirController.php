@@ -15,13 +15,12 @@ class QuickDirController
     {
         Auth::requireLogin();
         $user = Auth::user();
-        $machines = $user['role'] === 'admin'
-            ? Machine::all()
-            : Grant::machinesForUser($user['id']);
+        $page = \Bastion\Models\ResourcePage::query('machines');
         view('quickdirs/index', [
             'title' => '快捷目录',
-            'machines' => $machines,
-            'groups' => MachineGroup::all(),
+            'machines' => $page['rows'],
+            'resourcePage' => $page,
+            'groups' => $page['groups'],
         ]);
     }
 

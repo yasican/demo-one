@@ -62,6 +62,7 @@ class WorkspaceController
             $view = 'terminal';
         }
 
+        \Bastion\Models\ResourcePage::visit($machineId);
         view_raw('workspace', [
             'machine' => $machine,
             'sudoMode' => $sudoMode,

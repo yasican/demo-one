@@ -3,6 +3,13 @@ set -e
 
 php /app/bin/migrate.php
 
+# Run retention independently of terminal traffic.
+(
+  while sleep 86400; do
+    php /app/bin/retention.php || echo "Recording retention failed" >&2
+  done
+) &
+
 # WebSocket server supervisor with health watchdog.
 (
   fails=0

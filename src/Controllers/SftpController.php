@@ -62,13 +62,12 @@ class SftpController
     {
         Auth::requireLogin();
         $user = Auth::user();
-        $machines = $user['role'] === 'admin'
-            ? Machine::all()
-            : Grant::machinesForUser($user['id']);
+        $page = \Bastion\Models\ResourcePage::query('machines');
         view('sftp/index', [
             'title' => '文件传输',
-            'machines' => $machines,
-            'groups' => \Bastion\Models\MachineGroup::all(),
+            'machines' => $page['rows'],
+            'resourcePage' => $page,
+            'groups' => $page['groups'],
         ]);
     }
 
@@ -117,6 +116,42 @@ class SftpController
         view_raw('sftp/editor', ['machine' => $machine, 'path' => $path, 'sudoMode' => $sudoMode]);
     }
 
+    public static function tools(): void
+    {
+        $op = (string)($_POST['op'] ?? '');
+        $path = (string)($_POST['path'] ?? '');
+        if ($path === '' || str_contains($path, "\0")) json_out(['ok'=>false,'message'=>'无效路径'],400);
+        $machine = self::authorizedMachine();
+        if (!$machine) json_out(['ok'=>false,'message'=>'无权访问该机器'],403);
+        if (in_array($op, ['pack','extract'], true)) {
+            \Bastion\Perm::require('action.sftp.upload');
+            \Bastion\Perm::require('action.sftp.download');
+            if ($op === 'extract') \Bastion\Perm::require('action.sftp.mkdir');
+        }
+        if ($op === 'versions') \Bastion\Perm::require('action.sftp.write');
+        try {
+            $sftp = self::connectOrFail($machine);
+            $tools = new \Bastion\FileTools($sftp);
+            $scope = 'sftp:'.$machine['id'];
+            $file = $path;
+            $targetName = $machine['name'];
+            if ($op === 'versions' && $sftp->get($file,false,0,1) === false) throw new \RuntimeException('文件不可读');
+            $data = match ($op) {
+                'versions' => \Bastion\FileVersions::read($scope,$path,(int)($_POST['version'] ?? 0)),
+                'tail' => $tools->tail($file),
+                'content' => $tools->search($file,(string)($_POST['q'] ?? '')),
+                'pack','extract' => $tools->archive($file,(array)($_POST['names'] ?? []),$op==='extract'),
+                default => throw new \RuntimeException('无效操作'),
+            };
+            if ($op !== 'tail' || !empty($_POST['initial'])) {
+                AuditLog::operation(Auth::user()['id'],'sftp.'.$op,$targetName,$path);
+            }
+            json_out(['ok'=>true]+$data);
+        } catch (\Throwable $e) {
+            json_out(['ok'=>false,'message'=>$e->getMessage()],400);
+        }
+    }
+
     public static function apiRead(): void
     {
         Auth::requireLogin();
@@ -155,6 +190,7 @@ class SftpController
                 'path' => $path,
                 'size' => $size,
                 'mtime' => (int)$stat['mtime'],
+                'revision' => hash('sha256',$content),
                 'content' => base64_encode($content),
             ]);
         } catch (\Throwable $e) {
@@ -184,6 +220,7 @@ class SftpController
         }
         try {
             $sftp = self::connectOrFail($machine);
+            $lock = \Bastion\FileVersions::lock('sftp:'.$machine['id'],$path);
             $stat = $sftp->stat($path);
             if (!$stat) {
                 throw new \RuntimeException('文件不存在');
@@ -191,19 +228,25 @@ class SftpController
             if (($stat['type'] ?? 0) === NET_SFTP_TYPE_DIRECTORY) {
                 throw new \RuntimeException('这是一个目录');
             }
+            if ((int)$stat['size'] > 52428800) throw new \RuntimeException('原文件超过 50 MB');
+            $previous = $sftp->get($path,false,0,52428801);
+            if ($previous === false) throw new \RuntimeException('备份读取失败');
             $currentMtime = (int)$stat['mtime'];
-            if (!$force && $expectedMtime > 0 && $currentMtime !== $expectedMtime) {
+            if (!$force && (($expectedMtime > 0 && $currentMtime !== $expectedMtime) || (!empty($_POST['revision']) && $_POST['revision'] !== hash('sha256',$previous)))) {
                 json_out(['ok' => false, 'conflict' => true, 'message' => '文件在远程已被修改', 'mtime' => $currentMtime], 409);
             }
+            \Bastion\FileVersions::save('sftp:'.$machine['id'],$path,$previous,(int)$stat['size']);
+            unset($previous);
             $sudoPassword = self::sudoPasswordFor($machine);
             if ($sudoPassword !== null) {
                 SftpService::sudoPut($sftp, $path, $content, $sudoPassword);
             } elseif (!$sftp->put($path, $content)) {
                 throw new \RuntimeException(self::sftpError($sftp, '写入失败'));
             }
+            $sftp->clearStatCache();
             $newStat = $sftp->stat($path);
             AuditLog::operation(Auth::user()['id'], $sudoPassword !== null ? 'sftp.write.sudo' : 'sftp.write', $machine['name'], $path . ' (' . strlen($content) . ' bytes)');
-            json_out(['ok' => true, 'mtime' => (int)($newStat['mtime'] ?? time()), 'size' => strlen($content)]);
+            json_out(['ok' => true, 'revision'=>hash('sha256',$content), 'mtime' => (int)($newStat['mtime'] ?? time()), 'size' => strlen($content)]);
         } catch (\Throwable $e) {
             json_out(['ok' => false, 'message' => $e->getMessage()], 500);
         }
@@ -275,7 +318,7 @@ class SftpController
             $sudoPassword = self::sudoPasswordFor($machine);
             if ($sudoPassword !== null) {
                 SftpService::sudoExec($sftp, 'mkdir -p -- ' . escapeshellarg($target), $sudoPassword);
-            } elseif (!$sftp->mkdir($target)) {
+            } elseif (!$sftp->mkdir($target) && !$sftp->is_dir($target)) {
                 throw new \RuntimeException('创建失败');
             }
             AuditLog::operation(Auth::user()['id'], $sudoPassword !== null ? 'sftp.mkdir.sudo' : 'sftp.mkdir', $machine['name'], $target);

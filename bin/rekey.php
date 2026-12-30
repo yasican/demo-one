@@ -39,6 +39,7 @@ function rekey_encrypt(string $secret, string $plain): string
 require __DIR__ . '/../vendor/autoload.php';
 
 $pdo = Bastion\Database::pdo();
+$pdo->beginTransaction();
 $count = 0;
 foreach (['machines', 'db_instances'] as $table) {
     $rows = $pdo->query("SELECT id, credential_enc FROM $table")->fetchAll();
@@ -49,4 +50,11 @@ foreach (['machines', 'db_instances'] as $table) {
         $count++;
     }
 }
+$upd = $pdo->prepare('UPDATE file_versions SET content_enc = :e WHERE id = :id');
+$last = 0;
+while ($row = $pdo->query("SELECT id,content_enc FROM file_versions WHERE id > $last ORDER BY id LIMIT 1")->fetch()) {
+    $last = (int)$row['id'];
+    $upd->execute(['e' => rekey_encrypt($new, rekey_decrypt($old, $row['content_enc'])), 'id' => $last]);
+}
+$pdo->commit();
 echo "Re-encrypted $count credentials\n";

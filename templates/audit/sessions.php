@@ -10,7 +10,7 @@
             <td><?= e($s['host']) ?></td>
             <td><?= e($s['client_ip']) ?></td>
             <td><?= e($s['started_at']) ?></td>
-            <td><?= $s['ended_at'] ? e($s['ended_at']) : '<span class="tag tag-green">进行中</span>' ?></td>
+            <td><?= $s['ended_at'] ? e($s['ended_at']) : (!empty($s['detached']) ? '等待重连' : '<span class="tag tag-green">进行中</span>') ?></td>
             <td>
                 <a class="btn btn-sm" href="/audit/commands?session_id=<?= (int)$s['id'] ?>">命令记录</a>
                 <?php if (is_file('/opt/recordings/' . (int)$s['id'] . '.cast')): ?>
@@ -24,3 +24,4 @@
     <?php endif; ?>
     </tbody>
 </table>
+<?php if (isset($page)) render_pagination($page); ?>

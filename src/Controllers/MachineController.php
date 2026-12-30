@@ -12,10 +12,12 @@ class MachineController
     public static function index(): void
     {
         Auth::requireAdmin();
+        $page = \Bastion\Models\ResourcePage::query('machines');
         view('machines/index', [
             'title' => '机器管理',
-            'machines' => Machine::all(),
-            'groups' => \Bastion\Models\MachineGroup::all(),
+            'machines' => $page['rows'],
+            'resourcePage' => $page,
+            'groups' => $page['groups'],
         ]);
     }
 

@@ -27,6 +27,7 @@
 
     let editor = null;
     let textareaFallback = null;
+    let revision = '';
     let fileMtime = 0;
     let fileSize = 0;
     let modified = false;
@@ -212,9 +213,11 @@
             editBtn.disabled = true;
             return;
         }
+        revision = d.revision;
         fileMtime = d.mtime;
         fileSize = d.size;
         modified = false;
+        editMode = false;
         const content = b64decode(d.content);
 
         if (editor) {
@@ -237,13 +240,16 @@
     async function doSave(force) {
         if (!editMode || saving) return;
         saving = true;
+        reloadBtn.disabled = true;
         setStatus('保存中...');
         const body = new URLSearchParams();
         idPairs().forEach(pair => body.set(pair[0], pair[1]));
         if (window.CSRF_TOKEN) body.set('csrf_token', window.CSRF_TOKEN);
         body.set('path', PATH);
+        body.set('revision',revision || '');
         body.set('mtime', String(fileMtime));
-        body.set('content', b64encode(getValue()));
+        const snapshot = getValue();
+        body.set('content', b64encode(snapshot));
         if (force) body.set('force', '1');
         if (typeof SUDO_MODE !== 'undefined' && SUDO_MODE) body.set('sudo', '1');
         try {
@@ -251,6 +257,7 @@
             const d = await res.json();
             if (res.status === 409 && d.conflict && !force) {
                 saving = false;
+                reloadBtn.disabled = false;
                 if (confirm('该文件在远程已被其他人修改。\n强制覆盖保存吗？')) {
                     return doSave(true);
                 }
@@ -260,21 +267,76 @@
             if (!d.ok) {
                 setStatus('保存失败: ' + d.message, 'error');
                 saving = false;
+                reloadBtn.disabled = false;
                 return;
             }
+            revision = d.revision;
             fileMtime = d.mtime;
             fileSize = d.size;
-            modified = false;
-            setStatus('已保存 ' + new Date().toLocaleTimeString(), 'connected');
+            modified = getValue() !== snapshot;
+            setStatus(modified ? '仍有未保存的修改' : '已保存 ' + new Date().toLocaleTimeString(), 'connected');
             updateStatusbar();
         } catch (e) {
             setStatus('保存失败: 网络错误', 'error');
         }
         saving = false;
+        reloadBtn.disabled = false;
+    }
+
+    if (CAN_WRITE) {
+        const historyButton = document.createElement('button');
+        historyButton.className = 'btn btn-sm';
+        historyButton.textContent = '历史版本';
+        reloadBtn.after(historyButton);
+        const history = document.createElement('dialog');
+        history.className = 'ops-dialog';
+        document.body.append(history);
+        async function versions(id = 0) {
+            const body = new URLSearchParams(idPairs());
+            body.set('path',PATH);
+            body.set('csrf_token',window.CSRF_TOKEN);
+            body.set('op','versions');
+            body.set('version',id);
+            const result = await (await fetch(API_BASE+'/tools',{method:'POST',body})).json();
+            if (!result.ok) throw Error(result.message);
+            return result;
+        }
+        historyButton.onclick = async () => {
+            if (saving || (!editor && !textareaFallback)) return;
+            try {
+                const data = await versions();
+                history.innerHTML = '<strong>保存前的备份</strong><p>保留最近 10 份。载入后需要手动保存。</p><div></div><button class="btn">关闭</button>';
+                history.querySelector('button').onclick = () => history.close();
+                if (!data.versions.length) history.querySelector('div').textContent = '暂无历史版本';
+                for (const v of data.versions) {
+                    const load = document.createElement('button');
+                    load.className = 'command';
+                    load.textContent = v.saved_at.slice(0,19)+'  ·  载入 #'+v.id;
+                    load.onclick = async () => {
+                        if (modified && !confirm('替换当前未保存的内容？')) return;
+                        load.disabled = true;
+                        try {
+                            const old = b64decode((await versions(v.id)).content);
+                            if (!history.open) return;
+                            if (!editMode) editBtn.click();
+                            if (editor) editor.setValue(old);
+                            else textareaFallback.value = old;
+                            markModified();
+                            history.close();
+                            setStatus('已载入历史版本，尚未保存');
+                        } catch (err) { alert(err.message); }
+                        finally { load.disabled = false; }
+                    };
+                    history.querySelector('div').append(load);
+                }
+                history.showModal();
+            } catch (err) { alert(err.message); }
+        };
     }
 
     saveBtn.addEventListener('click', () => doSave(false));
     reloadBtn.addEventListener('click', () => {
+        if (saving) return;
         if (modified && !confirm('有未保存的修改，重新加载将丢失，继续吗？')) return;
         loadFile();
     });

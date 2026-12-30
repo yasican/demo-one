@@ -37,7 +37,7 @@ class Auth
 
     public static function user(): ?array
     {
-        self::start();
+        if (session_status() !== PHP_SESSION_ACTIVE && !isset($_SESSION)) self::start();
         if (!isset($_SESSION['user_id'])) {
             return null;
         }

@@ -4,14 +4,15 @@
 $renderTable = function (array $list): void {
     ?>
     <table class="table host-table">
-        <thead><tr><th>名称</th><th>地址</th><th>SSH 用户</th><th>描述</th><th>操作</th></tr></thead>
+        <thead><tr><th>名称</th><th>地址</th><th>SSH 用户</th><th>描述</th><th>状态采样</th><th>操作</th></tr></thead>
         <tbody>
         <?php foreach ($list as $m): ?>
             <tr data-gid="<?= (int)($m['group_id'] ?? 0) ?>">
-                <td><?= e($m['name']) ?></td>
+                <td><?php machine_marks($m); ?> <?= e($m['name']) ?></td>
                 <td><?= e($m['host']) ?>:<?= (int)$m['port'] ?></td>
                 <td><?= e($m['ssh_user']) ?></td>
                 <td><?= e($m['description'] ?? '') ?></td>
+                <td><?php machine_sample($m); ?></td>
                 <td>
                     <?php if (\Bastion\Perm::has('action.terminal.open')): ?>
                     <a class="btn btn-sm btn-primary" href="/workspace?machine_id=<?= (int)$m['id'] ?>&view=terminal" target="_blank">打开终端</a>
@@ -29,7 +30,7 @@ $renderTable = function (array $list): void {
         echo '<p class="text-muted">暂无可访问的机器，请联系管理员授权</p>';
     }
 };
-render_machine_browser($machines, $groups, $renderTable);
+render_machine_browser($machines, $groups, $renderTable, page: $resourcePage ?? null);
 ?>
 <script src="<?= asset('/js/sudo-modal.js') ?>"></script>
 <script>

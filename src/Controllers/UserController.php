@@ -11,7 +11,8 @@ class UserController
     public static function index(): void
     {
         Auth::requireAdmin();
-        view('users/index', ['title' => '用户管理', 'users' => User::all()]);
+        $page = \Bastion\Page::fetch('SELECT u.id,u.username,u.role,u.status,u.created_at,r.name AS role_name FROM users u LEFT JOIN roles r ON r.id=u.role_id','u.id');
+        view('users/index', ['title'=>'用户管理','users'=>$page['rows'],'page'=>$page]);
     }
 
     public static function createForm(): void

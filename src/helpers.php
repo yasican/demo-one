@@ -73,7 +73,7 @@ function csrf_validate(): bool
     return $token !== '' && $expected !== '' && hash_equals($expected, $token);
 }
 
-function group_nav_data(array $groups, array $machines): array
+function group_nav_data(array $groups, array $machines, ?array $totals = null): array
 {
     $tree = group_tree($groups);
     $counts = [];
@@ -81,6 +81,7 @@ function group_nav_data(array $groups, array $machines): array
         $gid = (int)($m['group_id'] ?? 0);
         $counts[$gid] = ($counts[$gid] ?? 0) + 1;
     }
+    $counts = $totals ?? $counts;
     $annotate = function (&$node) use (&$annotate, $counts): array {
         $gids = [(int)$node['id']];
         $total = $counts[(int)$node['id']] ?? 0;
@@ -101,26 +102,39 @@ function group_nav_data(array $groups, array $machines): array
     return $tree;
 }
 
-function render_machine_browser(array $machines, array $groups, callable $renderTable, ?callable $navExtra = null, string $unit = '台', string $allLabel = '全部机器'): void
+function render_machine_browser(array $machines, array $groups, callable $renderTable, ?callable $navExtra = null, string $unit = '台', string $allLabel = '全部机器', ?array $page = null): void
 {
-    $tree = group_nav_data($groups, $machines);
+    $tree = group_nav_data($groups, $machines, $page['counts'] ?? null);
     $ungroupedCount = 0;
     foreach ($machines as $m) {
         if (empty($m['group_id'])) {
             $ungroupedCount++;
         }
     }
-    echo '<div class="mach-layout">';
+    $count = count($machines);
+    if ($page) {
+        $count = array_sum($page['counts']);
+        $ungroupedCount = $page['counts'][0] ?? 0;
+    }
+    echo '<div class="mach-layout"' . ($page ? ' data-server="1"' : '') . '>';
     echo '<div class="resource-tools">
         <button class="group-picker" type="button" aria-expanded="false"><span>资源分组</span>⌄</button>
         <label class="resource-search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12 12l5 5"/></svg>
         <input type="search" class="mach-search" aria-label="搜索资源" placeholder="搜索名称、地址或账号"></label>
-        <div class="mach-current" aria-live="polite" data-unit="' . e($unit) . '">' . e($allLabel) . '（' . count($machines) . ' ' . e($unit) . '）</div>
+        ';
+    if ($page && $page['kind'] === 'machines') {
+        echo '<select class="resource-filter" aria-label="资源范围">';
+        foreach ([''=>'全部','favorite'=>'我的收藏','recent'=>'最近访问'] as $value=>$label) {
+            echo '<option value="'.$value.'"'.($page['filter'] === $value ? ' selected' : '').'>'.$label.'</option>';
+        }
+        echo '</select>';
+    }
+    echo '<div class="mach-current" aria-live="polite" data-unit="' . e($unit) . '">' . e($allLabel) . '（' . ($page['total'] ?? $count) . ' ' . e($unit) . '）</div>
     </div>';
     echo '<div class="mach-nav"><div class="tree-heading">资源分组</div>';
     echo '<div class="mach-nav-item active" data-gids="all" data-title="' . e($allLabel) . '">'
         . '<span class="nav-name">' . e($allLabel) . '</span>'
-        . '<span class="nav-count">' . count($machines) . '</span></div>';
+        . '<span class="nav-count">' . $count . '</span></div>';
     $renderNav = function ($node) use (&$renderNav, $navExtra): void {
         $hasChildren = !empty($node['children']);
         echo '<div class="nav-branch">';
@@ -151,6 +165,7 @@ function render_machine_browser(array $machines, array $groups, callable $render
     echo '</div>';
     echo '<div class="mach-content">';
     $renderTable($machines);
+    if ($page) render_pagination($page);
     echo '<p class="no-match" hidden>没有匹配的资源，请更换关键词或分组。</p>';
     echo '</div></div>';
 }
@@ -186,4 +201,52 @@ function group_options(array $groups): array
     };
     $walk(group_tree($groups), 0);
     return $out;
+}
+
+function render_pagination(array $data): void
+{
+    ['total'=>$total,'page'=>$page,'size'=>$size] = $data;
+    $last = max(1, (int)ceil($total/$size));
+    $url = static fn(int $n, int $s) => '?' . e(http_build_query(array_replace($_GET, ['page'=>$n,'size'=>$s])));
+    echo '<nav class="pagination server-pages" aria-label="表格分页"><span>共 '.$total.' 条</span>';
+    echo '<select aria-label="每页条数" onchange="location.assign(this.value)">';
+    foreach ([10,20,50,100] as $n) {
+        echo '<option value="'.$url(1,$n).'"'.($size === $n ? ' selected' : '').'>'.$n.' 条 / 页</option>';
+    }
+    echo '</select><div class="pages">';
+    if ($page > 1) echo '<a href="'.$url($page-1,$size).'">上一页</a>';
+    $prev = 0;
+    foreach (array_unique([1,max(1,$page-2),max(1,$page-1),$page,min($last,$page+1),min($last,$page+2),$last]) as $n) {
+        if ($n > $prev+1) echo '…';
+        echo '<a href="'.$url($n,$size).'"'.($n === $page ? ' aria-current="page"' : '').'>'.$n.'</a>';
+        $prev = $n;
+    }
+    if ($page < $last) echo '<a href="'.$url($page+1,$size).'">下一页</a>';
+    echo '</div></nav>';
+}
+
+function machine_marks(array $m): void
+{
+    if (($m['status'] ?? 'active') !== 'active') return;
+    foreach (['favorite'=>['收藏','☆','★'],'pinned'=>['置顶','⇧','↑']] as $field=>[$label,$off,$on]) {
+        $set = !empty($m[$field]);
+        echo '<button class="machine-mark" type="button" data-mid="'.(int)$m['id'].'" data-mark="'.$field.'" aria-pressed="'.($set?'true':'false').'" title="'.($set?'取消':'').$label.'">'.($set?$on:$off).'</button>';
+    }
+}
+
+function machine_sample(array $m): void
+{
+    if (!\Bastion\Perm::has('page.terminal') || !\Bastion\Perm::has('action.terminal.open') || ($m['status'] ?? 'active') !== 'active') {
+        echo '—';
+        return;
+    }
+    $v = json_decode($m['metrics'] ?? '',true);
+    $text = match ($v['state'] ?? '') {
+        'ok' => "CPU {$v['cpu']}% · 内存 {$v['memory']}% · 根盘 {$v['disk']}%",
+        'error' => '连接失败',
+        'unsupported' => '不支持采样',
+        default => '检查状态',
+    };
+    echo '<button class="sample" type="button" data-sample="'.(int)$m['id'].'" title="通过 SSH 采集 Linux 指标">'.e($text).'</button>';
+    echo '<small class="sample-time">'.e(isset($m['sampled']) ? substr($m['sampled'],0,19) : '').'</small>';
 }

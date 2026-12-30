@@ -8,7 +8,7 @@ $renderTable = function (array $list): void {
         <tbody>
         <?php foreach ($list as $m): ?>
             <tr data-gid="<?= (int)($m['group_id'] ?? 0) ?>">
-                <td><?= e($m['name']) ?></td>
+                <td><?php machine_marks($m); ?> <?= e($m['name']) ?></td>
                 <td><?= e($m['host']) ?>:<?= (int)$m['port'] ?></td>
                 <td><?= e($m['ssh_user']) ?></td>
                 <td>
@@ -28,7 +28,7 @@ $renderTable = function (array $list): void {
         echo '<p class="text-muted">暂无可访问的机器</p>';
     }
 };
-render_machine_browser($machines, $groups, $renderTable);
+render_machine_browser($machines, $groups, $renderTable, page: $resourcePage ?? null);
 ?>
 <script src="<?= asset('/js/sudo-modal.js') ?>"></script>
 <script>

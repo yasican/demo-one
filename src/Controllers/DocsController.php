@@ -25,7 +25,7 @@ class DocsController
 
     private static function baseDir(string $username): string
     {
-        if (!preg_match('/^[A-Za-z0-9_.-]+$/', $username)) {
+        if (in_array($username,['.','..'],true) || !preg_match('/^[A-Za-z0-9_.-]+$/', $username)) {
             throw new \RuntimeException('用户名不合法');
         }
         $base = '/opt/docs/' . $username;
@@ -407,6 +407,37 @@ class DocsController
         }
     }
 
+    public static function tools(): void
+    {
+        $op = (string)($_POST['op'] ?? '');
+        $path = (string)($_POST['path'] ?? '');
+        if ($path === '' || str_contains($path, "\0")) json_out(['ok'=>false,'message'=>'无效路径'],400);
+        $target = self::targetUser();
+        try {
+            $base = self::baseDir($target['username']);
+            $file = self::resolve($base,$path);
+            if (!file_exists($file)) throw new \RuntimeException('路径不存在');
+            $path = self::virtualPath($path);
+            $scope = 'docs:'.$target['id'];
+            $targetName = $target['username'];
+            $tools = new \Bastion\FileTools();
+            if ($op === 'versions' && !is_readable($file)) throw new \RuntimeException('文件不可读');
+            $data = match ($op) {
+                'versions' => \Bastion\FileVersions::read($scope,$path,(int)($_POST['version'] ?? 0)),
+                'tail' => $tools->tail($file),
+                'content' => $tools->search($file,(string)($_POST['q'] ?? '')),
+                'pack','extract' => $tools->archive($file,(array)($_POST['names'] ?? []),$op==='extract'),
+                default => throw new \RuntimeException('无效操作'),
+            };
+            if ($op !== 'tail' || !empty($_POST['initial'])) {
+                AuditLog::operation(Auth::user()['id'],'docs.'.$op,$targetName,$path);
+            }
+            json_out(['ok'=>true]+$data);
+        } catch (\Throwable $e) {
+            json_out(['ok'=>false,'message'=>$e->getMessage()],400);
+        }
+    }
+
     public static function apiRead(): void
     {
         Auth::requireLogin();
@@ -433,6 +464,7 @@ class DocsController
                 'path' => $vpath,
                 'size' => $size,
                 'mtime' => (int)filemtime($file),
+                'revision' => hash('sha256',$content),
                 'content' => base64_encode($content),
             ]);
         } catch (\Throwable $e) {
@@ -460,16 +492,23 @@ class DocsController
             if (!is_file($file)) {
                 throw new \RuntimeException('文件不存在');
             }
+            $lock = \Bastion\FileVersions::lock('docs:'.$target['id'],$vpath);
+            clearstatcache(true,$file);
+            if (filesize($file)>52428800) throw new \RuntimeException('原文件超过 50 MB');
+            $previous = file_get_contents($file,false,null,0,52428801);
+            if ($previous === false) throw new \RuntimeException('备份读取失败');
             $currentMtime = (int)filemtime($file);
-            if (!$force && $expectedMtime > 0 && $currentMtime !== $expectedMtime) {
+            if (!$force && (($expectedMtime > 0 && $currentMtime !== $expectedMtime) || (!empty($_POST['revision']) && $_POST['revision'] !== hash('sha256',$previous)))) {
                 json_out(['ok' => false, 'conflict' => true, 'message' => '文件已被修改', 'mtime' => $currentMtime], 409);
             }
-            if (@file_put_contents($file, $content) === false) {
+            \Bastion\FileVersions::save('docs:'.$target['id'],$vpath,$previous,(int)filesize($file));
+            unset($previous);
+            if (@file_put_contents($file, $content, LOCK_EX) !== strlen($content)) {
                 throw new \RuntimeException('写入失败');
             }
             clearstatcache(true, $file);
             AuditLog::operation(Auth::user()['id'], 'docs.write', $target['username'], $vpath . ' (' . strlen($content) . ' bytes)');
-            json_out(['ok' => true, 'mtime' => (int)filemtime($file), 'size' => strlen($content)]);
+            json_out(['ok' => true, 'revision'=>hash('sha256',$content), 'mtime' => (int)filemtime($file), 'size' => strlen($content)]);
         } catch (\Throwable $e) {
             json_out(['ok' => false, 'message' => $e->getMessage()], 500);
         }

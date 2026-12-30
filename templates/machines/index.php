@@ -11,17 +11,18 @@ $renderTable = function (array $list): void {
     ?>
     <table class="table">
         <thead>
-            <tr><th>ID</th><th>名称</th><th>地址</th><th>SSH 用户</th><th>认证</th><th>状态</th><th>操作</th></tr>
+            <tr><th>ID</th><th>名称</th><th>地址</th><th>SSH 用户</th><th>认证</th><th>状态</th><th>状态采样</th><th>操作</th></tr>
         </thead>
         <tbody>
         <?php foreach ($list as $m): ?>
             <tr data-gid="<?= (int)($m['group_id'] ?? 0) ?>">
                 <td><?= (int)$m['id'] ?></td>
-                <td><?= e($m['name']) ?></td>
+                <td><?php machine_marks($m); ?> <?= e($m['name']) ?></td>
                 <td><?= e($m['host']) ?>:<?= (int)$m['port'] ?></td>
                 <td><?= e($m['ssh_user']) ?></td>
                 <td><?= $m['auth_type'] === 'key' ? '密钥' : '密码' ?></td>
                 <td><?= $m['status'] === 'active' ? '<span class="tag tag-green">正常</span>' : '<span class="tag tag-red">禁用</span>' ?></td>
+                <td><?php machine_sample($m); ?></td>
                 <td>
                     <button class="btn btn-sm" onclick="testMachine(<?= (int)$m['id'] ?>, this)">测试</button>
                     <a class="btn btn-sm" href="/machines/edit?id=<?= (int)$m['id'] ?>">编辑</a>
@@ -50,7 +51,7 @@ $navExtra = function ($node): void {
         . '</span>';
 };
 
-render_machine_browser($machines, $groups, $renderTable, $navExtra);
+render_machine_browser($machines, $groups, $renderTable, $navExtra, page: $resourcePage ?? null);
 ?>
 
 <script>

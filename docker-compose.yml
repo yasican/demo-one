@@ -7,6 +7,7 @@ services:
       - ./data/docs:/opt/docs
       - ./data/recordings:/opt/recordings
     environment:
+      PHP_CLI_SERVER_WORKERS: ${PHP_CLI_SERVER_WORKERS:-4}
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
       DB_NAME: ${DB_NAME}

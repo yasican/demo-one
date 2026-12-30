@@ -36,4 +36,8 @@ $server->loop->addPeriodicTimer(30, function () use ($handler) {
 });
 
 echo "WebSocket terminal server listening on 0.0.0.0:{$port}\n";
+$handler->syncSessions();
+$server->loop->addPeriodicTimer(15, function () use ($handler) {
+    $handler->syncSessions();
+});
 $server->run();

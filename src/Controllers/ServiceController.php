@@ -13,10 +13,12 @@ class ServiceController
     {
         Auth::requireLogin();
         $user = Auth::user();
+        $page = \Bastion\Models\ResourcePage::query('services');
         view('services/index', [
             'title' => '服务',
-            'services' => Service::all(),
-            'groups' => MachineGroup::all(),
+            'services' => $page['rows'],
+            'resourcePage' => $page,
+            'groups' => $page['groups'],
             'isAdmin' => $user['role'] === 'admin',
         ]);
     }

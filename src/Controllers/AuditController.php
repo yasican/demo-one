@@ -16,27 +16,36 @@ class AuditController
     public static function logins(): void
     {
         Auth::requireLogin();
+        $uid = self::scopeUserId();
+        $page = \Bastion\Page::fetch("SELECT l.* FROM login_logs l" . ($uid === null ? '' : ' WHERE l.user_id=?'), 'l.id DESC', $uid === null ? [] : [$uid]);
         view('audit/logins', [
+            'page'=>$page,
             'title' => '登录日志',
-            'logs' => AuditLog::loginLogs(200, self::scopeUserId()),
+            'logs' => $page['rows'],
         ]);
     }
 
     public static function operations(): void
     {
         Auth::requireLogin();
+        $uid = self::scopeUserId();
+        $page = \Bastion\Page::fetch("SELECT l.*,u.username FROM operation_logs l LEFT JOIN users u ON u.id=l.user_id" . ($uid === null ? '' : ' WHERE l.user_id=?'), 'l.id DESC', $uid === null ? [] : [$uid]);
         view('audit/operations', [
+            'page'=>$page,
             'title' => '操作日志',
-            'logs' => AuditLog::operationLogs(200, self::scopeUserId()),
+            'logs' => $page['rows'],
         ]);
     }
 
     public static function sessions(): void
     {
         Auth::requireLogin();
+        $uid = self::scopeUserId();
+        $page = \Bastion\Page::fetch("SELECT l.*,u.username,COALESCE(NULLIF(l.machine_name,''),m.name,'(已删除)') AS machine_name,m.host FROM ssh_sessions l JOIN users u ON u.id=l.user_id LEFT JOIN machines m ON m.id=l.machine_id" . ($uid === null ? '' : ' WHERE l.user_id=?'), 'l.id DESC', $uid === null ? [] : [$uid]);
         view('audit/sessions', [
+            'page'=>$page,
             'title' => 'SSH 会话',
-            'sessions' => AuditLog::sessions(200, self::scopeUserId()),
+            'sessions' => $page['rows'],
         ]);
     }
 
@@ -49,9 +58,11 @@ class AuditController
             http_response_code(403);
             exit('Forbidden');
         }
+        $page = \Bastion\Page::fetch('SELECT * FROM commands WHERE session_id=?','id',[$sessionId]);
         view('audit/commands', [
+            'page'=>$page,
             'title' => '命令记录',
-            'commands' => AuditLog::sessionCommands($sessionId),
+            'commands' => $page['rows'],
             'sessionId' => $sessionId,
         ]);
     }

@@ -17,3 +17,4 @@
     <?php endif; ?>
     </tbody>
 </table>
+<?php if (isset($page)) render_pagination($page); ?>

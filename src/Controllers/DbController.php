@@ -13,13 +13,12 @@ class DbController
     {
         Auth::requireLogin();
         $user = Auth::user();
-        $instances = $user['role'] === 'admin'
-            ? DbInstance::all()
-            : DbGrant::instancesForUser($user['id']);
+        $page = \Bastion\Models\ResourcePage::query('db_instances');
         view('db/index', [
             'title' => '数据库',
-            'instances' => $instances,
-            'groups' => \Bastion\Models\MachineGroup::all(),
+            'instances' => $page['rows'],
+            'resourcePage' => $page,
+            'groups' => $page['groups'],
             'isAdmin' => $user['role'] === 'admin',
         ]);
     }

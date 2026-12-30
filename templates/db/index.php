@@ -54,7 +54,7 @@ $renderTable = function (array $list) use ($isAdmin): void {
     }
 };
 
-render_machine_browser($instances, $groups, $renderTable, null, '个', '全部实例');
+render_machine_browser($instances, $groups, $renderTable, null, '个', '全部实例', page: $resourcePage ?? null);
 ?>
 
 <?php if ($isAdmin): ?>

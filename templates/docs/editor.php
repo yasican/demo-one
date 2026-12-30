@@ -6,6 +6,7 @@
     <title><?= e(basename($path)) ?> - 我的文件</title>
     <script src="<?= asset('/js/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
+    <link rel="stylesheet" href="<?= asset('/css/ops.css') ?>">
 </head>
 <body class="editor-page">
 <div class="term-topbar">

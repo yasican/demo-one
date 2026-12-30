@@ -24,13 +24,12 @@ class TerminalController
     {
         Auth::requireLogin();
         $user = Auth::user();
-        $machines = $user['role'] === 'admin'
-            ? Machine::all()
-            : Grant::machinesForUser($user['id']);
+        $page = \Bastion\Models\ResourcePage::query('machines');
         view('terminal/list', [
             'title' => 'Web 终端',
-            'machines' => $machines,
-            'groups' => \Bastion\Models\MachineGroup::all(),
+            'machines' => $page['rows'],
+            'resourcePage' => $page,
+            'groups' => $page['groups'],
         ]);
     }
 

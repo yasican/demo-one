@@ -164,6 +164,15 @@ class TerminalHandler implements MessageComponentInterface
             return;
         }
 
+        if (($data['type'] ?? '') === 'quit') {
+            $state['dead'] = true;
+            $from->close();
+            return;
+        }
+        if (($data['type'] ?? '') === 'ping') {
+            $from->send(json_encode(['type' => 'pong']));
+            return;
+        }
         if (($data['type'] ?? '') === 'resize' && $state['ssh']) {
             $cols = max(1, min(500, (int)($data['cols'] ?? 80)));
             $rows = max(1, min(200, (int)($data['rows'] ?? 24)));
@@ -381,16 +390,13 @@ class TerminalHandler implements MessageComponentInterface
 
     public function closeFlaggedSessions(): void
     {
-        $flagFile = '/tmp/ws_force_close.json';
-        if (!is_file($flagFile)) {
+        try {
+            $ids = AuditLog::forcedSessionIds();
+        } catch (\Throwable $error) {
+            error_log('Session status check: ' . $error->getMessage());
             return;
         }
-        $ids = json_decode((string)@file_get_contents($flagFile), true);
-        @unlink($flagFile);
-        if (!is_array($ids) || !$ids) {
-            return;
-        }
-        $ids = array_map('intval', $ids);
+        if (!$ids) return;
         foreach ($this->sessions as $id => &$state) {
             if (empty($state['authed']) || empty($state['sessionId'])) {
                 continue;
@@ -410,6 +416,17 @@ class TerminalHandler implements MessageComponentInterface
             }
             $state['conn']->close();
         }
+    }
+
+    public function syncSessions(): void
+    {
+        $live = $detached = [];
+        foreach ($this->sessions as $state) {
+            if (!$state['sessionId']) continue;
+            $live[] = (int)$state['sessionId'];
+            if ($state['detached']) $detached[] = (int)$state['sessionId'];
+        }
+        AuditLog::heartbeat($live, $detached);
     }
 
     public function reapDetached(int $ttl = 300): void

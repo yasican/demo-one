@@ -17,6 +17,8 @@ class DashboardController
         $isAdmin = $user['role'] === 'admin';
         $pdo = Database::pdo();
 
+        $uid = (int)$user['id'];
+        $scope = $isAdmin ? '' : " AND user_id=$uid";
         $stats = [
             'machines' => $isAdmin
                 ? (int)$pdo->query('SELECT COUNT(*) FROM machines')->fetchColumn()
@@ -26,10 +28,10 @@ class DashboardController
                 : count(DbGrant::instancesForUser($user['id'])),
             'services' => (int)$pdo->query('SELECT COUNT(*) FROM services')->fetchColumn(),
             'todayLogins' => (int)$pdo->query(
-                "SELECT COUNT(*) FROM login_logs WHERE success AND created_at >= CURRENT_DATE"
+                "SELECT COUNT(*) FROM login_logs WHERE success AND created_at >= CURRENT_DATE $scope"
             )->fetchColumn(),
             'todayFailed' => (int)$pdo->query(
-                "SELECT COUNT(*) FROM login_logs WHERE NOT success AND created_at >= CURRENT_DATE"
+                "SELECT COUNT(*) FROM login_logs WHERE NOT success AND created_at >= CURRENT_DATE $scope"
             )->fetchColumn(),
         ];
         if ($isAdmin) {
@@ -44,13 +46,26 @@ class DashboardController
             )->fetchAll()
             : [];
 
+        $access = \Bastion\Perm::has('page.sftp') || \Bastion\Perm::has('page.terminal');
+        $trend = $pdo->query("SELECT created_at::date AS day, COUNT(*) FILTER(WHERE success) AS ok, COUNT(*) FILTER(WHERE NOT success) AS failed
+            FROM login_logs WHERE created_at>=CURRENT_DATE-6 $scope GROUP BY 1 ORDER BY 1")->fetchAll();
+        $recordingBytes = 0;
+        if ($isAdmin) {
+            foreach (glob('/opt/recordings/*.cast') ?: [] as $file) $recordingBytes += (int)@filesize($file);
+        }
         view('dashboard', [
+            'trend'=>$trend,
+            'today'=>$pdo->query('SELECT CURRENT_DATE')->fetchColumn(),
+            'recordingBytes'=>$recordingBytes,
+            'favorite'=>$access ? \Bastion\Models\ResourcePage::machines('favorite') : [],
+            'recent'=>$access ? \Bastion\Models\ResourcePage::machines('recent') : [],
+            'alerts'=>\Bastion\Perm::has('page.terminal') && \Bastion\Perm::has('action.terminal.open') ? \Bastion\Models\ResourcePage::machines('alerts') : [],
             'title' => '控制台',
             'user' => $user,
             'isAdmin' => $isAdmin,
             'stats' => $stats,
             'failedLogins' => $failedLogins,
-            'sessions' => AuditLog::sessions(10, $isAdmin ? null : $user['id']),
+            'sessions' => AuditLog::sessions(100, $isAdmin ? null : $user['id'], true),
             'operations' => AuditLog::operationLogs(10, $isAdmin ? null : $user['id']),
         ]);
     }
@@ -66,10 +81,6 @@ class DashboardController
         if ($sess && ($user['role'] === 'admin' || (int)$sess['user_id'] === (int)$user['id'])) {
             Database::pdo()->prepare('UPDATE ssh_sessions SET force_close = TRUE WHERE id = :id')
                 ->execute(['id' => $id]);
-            $flagFile = '/tmp/ws_force_close.json';
-            $flags = is_file($flagFile) ? (json_decode((string)@file_get_contents($flagFile), true) ?: []) : [];
-            $flags[] = $id;
-            @file_put_contents($flagFile, json_encode($flags), LOCK_EX);
             AuditLog::operation($user['id'], 'session.close', $sess['machine_name'], 'session #' . $id);
             flash('success', '会话已标记关闭，将在数秒内断开');
         } else {

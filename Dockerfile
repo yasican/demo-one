@@ -1,7 +1,7 @@
 FROM php:8.2-cli-alpine
 
-RUN apk add --no-cache postgresql-dev libpq unzip git oniguruma-dev \
-    && docker-php-ext-install pdo_pgsql pgsql mysqli pdo_mysql mbstring
+RUN apk add --no-cache postgresql-dev libpq unzip git oniguruma-dev libzip-dev \
+    && docker-php-ext-install pdo_pgsql pgsql mysqli pdo_mysql mbstring zip
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 

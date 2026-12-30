@@ -6,6 +6,7 @@
     <title>我的文件 - SmartFill - ECU (Edge Control Unit)</title>
     <script src="<?= asset('/js/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
+    <link rel="stylesheet" href="<?= asset('/css/ops.css') ?>">
 </head>
 <body class="explorer-page">
 <div class="term-topbar">

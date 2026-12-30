@@ -11,6 +11,11 @@ $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $method = $_SERVER['REQUEST_METHOD'];
 
 $routes = [
+    'POST /docs/api/tools' => ['DocsController','tools'],
+    'POST /sftp/api/tools' => ['SftpController','tools'],
+    'GET /resources/api/search' => ['ResourceController','search'],
+    'POST /resources/api/toggle' => ['ResourceController','toggle'],
+    'POST /resources/api/sample' => ['ResourceController','sample'],
     'GET /login' => ['AuthController', 'loginForm'],
     'POST /login' => ['AuthController', 'login'],
     'GET /logout' => ['AuthController', 'logout'],
@@ -98,6 +103,8 @@ $routes = [
 ];
 
 $routePerms = [
+    'POST /docs/api/tools' => 'page.docs',
+    'POST /sftp/api/tools' => 'page.sftp',
     'GET /' => 'page.dashboard',
     'POST /terminal/api/token' => 'action.terminal.open',
     'GET /terminal' => 'page.terminal',
@@ -172,6 +179,11 @@ if ($method === 'POST' && !csrf_validate()) {
 
 if (isset($routePerms[$key])) {
     \Bastion\Perm::require($routePerms[$key]);
+}
+
+// Long transfers and SSH calls must not hold the same browser's session lock.
+if (preg_match('~^/(docs|sftp)/(api/|download$)|^/resources/api/|^/audit/replay/cast$~', $path)) {
+    session_write_close();
 }
 
 [$class, $action] = $routes[$key];

@@ -1,3 +1,7 @@
 vendor/
 .git/
 *.log
+!public/vendor/**
+.env
+data/
+docker/certs/

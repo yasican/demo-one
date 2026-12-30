@@ -83,7 +83,7 @@
     function esc(s) {
         const d = document.createElement('div');
         d.textContent = s;
-        return d.innerHTML;
+        return d.innerHTML.replaceAll('"','&quot;');
     }
 
     async function api(url, body) {
@@ -146,11 +146,10 @@
         const list = visibleItems();
         emptyTip.style.display = list.length === 0 ? 'block' : 'none';
         let html = '';
-        list.forEach((it) => {
-            const i = items.indexOf(it);
+        list.forEach((it, i) => {
             const cls = selected.has(it.name) ? ' class="selected"' : '';
             html += '<tr' + cls + ' draggable="true" data-name="' + esc(it.name) + '" data-index="' + i + '" data-dir="' + (it.is_dir ? 1 : 0) + '">'
-                + '<td class="col-name"><span class="file-icon">' + (it.is_dir ? ICON_DIR : ICON_FILE) + '</span><span class="file-name">' + esc(it.name) + '</span></td>'
+                + '<td class="col-name"><input class="file-select" type="checkbox" aria-label="选择 ' + esc(it.name) + '"' + (selected.has(it.name) ? ' checked' : '') + '><span class="file-icon">' + (it.is_dir ? ICON_DIR : ICON_FILE) + '</span><span class="file-name">' + esc(it.name) + '</span></td>'
                 + '<td class="col-size">' + (it.is_dir ? '' : fmtSize(it.size)) + '</td>'
                 + '<td class="col-time">' + fmtTime(it.mtime) + '</td>'
                 + '</tr>';
@@ -173,7 +172,7 @@
         listEl.innerHTML = html;
     }
 
-    async function doSearch() {
+    async function doSearch(content = false) {
         const q = filterInput.value.trim();
         if (!q) {
             clearSearch();
@@ -182,7 +181,7 @@
         setStatus('搜索中...');
         let url = withQs(API_BASE + '/search?path=' + encodeURIComponent(currentPath) + '&q=' + encodeURIComponent(q));
         if (typeof SUDO_MODE !== 'undefined' && SUDO_MODE) url += '&sudo=1';
-        const d = await api(url);
+        const d = content ? await fileTool('content',{q}) : await api(url);
         if (!d.ok) {
             setStatus('搜索失败: ' + d.message);
             return;
@@ -193,7 +192,7 @@
         selected.clear();
         renderList();
         renderToolbar();
-        setStatus('搜索「' + q + '」：' + d.results.length + ' 个结果' + (d.results.length >= 100 ? '（已达上限）' : '') + '，Esc 返回');
+        setStatus('搜索「' + q + '」：' + d.results.length + ' 个结果' + (d.results.length >= 100 ? '（已达上限）' : '') + (d.partial ? '，部分目录未扫描' : '') + '，Esc 返回');
     }
 
     function clearSearch() {
@@ -209,6 +208,8 @@
 
     function updateSelection() {
         listEl.querySelectorAll('tr').forEach(tr => {
+            const check = tr.querySelector('.file-select');
+            if (check) check.checked = selected.has(tr.dataset.name);
             tr.classList.toggle('selected', selected.has(tr.dataset.name));
         });
     }
@@ -217,9 +218,10 @@
         const hasSel = selected.size > 0;
         const selItems = items.filter(it => selected.has(it.name));
         const hasFile = selItems.some(it => !it.is_dir);
-        document.querySelector('[data-action="download"]').disabled = !hasFile;
-        document.querySelector('[data-action="rename"]').disabled = selected.size !== 1;
-        document.querySelector('[data-action="delete"]').disabled = !hasSel;
+        if (document.querySelector('[data-action="download"]')) document.querySelector('[data-action="download"]').disabled = !hasFile;
+        if (document.querySelector('[data-action="rename"]')) document.querySelector('[data-action="rename"]').disabled = selected.size !== 1;
+        if (document.querySelector('[data-action="delete"]')) document.querySelector('[data-action="delete"]').disabled = !hasSel;
+        renderToolState();
         const total = items.length;
         setStatus(total + ' 个项目' + (hasSel ? ' · 选中 ' + selected.size + ' 个' : ''));
     }
@@ -230,8 +232,7 @@
             if (tr.dataset.dir === '1') {
                 loadDir(joinPath(currentPath, p));
             } else {
-                const parent = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '.';
-                loadDir(joinPath(currentPath, parent));
+                openEditor(p);
             }
             return;
         }
@@ -247,16 +248,18 @@
     listEl.addEventListener('click', (e) => {
         const tr = e.target.closest('tr');
         if (!tr) return;
-        if (e.ctrlKey || e.metaKey || e.shiftKey) {
+        const checkbox = e.target.matches('.file-select');
+        if (e.ctrlKey || e.metaKey || e.shiftKey || checkbox) {
             if (tr.dataset.spath !== undefined) return;
             const name = tr.dataset.name;
             const index = parseInt(tr.dataset.index, 10);
-            if (e.ctrlKey || e.metaKey) {
+            if (e.ctrlKey || e.metaKey || (checkbox && (!e.shiftKey || lastClickedIndex < 0))) {
                 selected.has(name) ? selected.delete(name) : selected.add(name);
             } else if (e.shiftKey && lastClickedIndex >= 0) {
                 const [a, b] = [Math.min(lastClickedIndex, index), Math.max(lastClickedIndex, index)];
                 selected.clear();
-                for (let i = a; i <= b; i++) selected.add(items[i].name);
+                const visible = visibleItems();
+                for (let i = a; i <= b && i < visible.length; i++) selected.add(visible[i].name);
             }
             lastClickedIndex = index;
             updateSelection();
@@ -279,19 +282,6 @@
             renderToolbar();
         }
     });
-
-    function downloadFiles(names) {
-        names.forEach((name, i) => {
-            setTimeout(() => {
-                const a = document.createElement('a');
-                a.href = withQs(DOWNLOAD_PAGE + '?path=' + encodeURIComponent(joinPath(currentPath, name)));
-                a.download = name;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-            }, i * 400);
-        });
-    }
 
     function selectedNames() {
         return items.filter(it => selected.has(it.name)).map(it => it.name);
@@ -437,33 +427,200 @@
         input.addEventListener('blur', () => finish(true));
     }
 
-    function doUpload(files) {
-        if (!files.length) return;
-        const fd = new FormData();
-        applyId(fd);
-        fd.set('path', currentPath);
-        if (typeof SUDO_MODE !== 'undefined' && SUDO_MODE) fd.set('sudo', '1');
-        for (const f of files) fd.append('files[]', f);
-        setStatus('上传中 (' + files.length + ' 个文件)...');
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', API_BASE + '/upload');
-        xhr.upload.onprogress = (e) => {
-            if (e.lengthComputable) {
-                setStatus('上传中 ' + Math.round(e.loaded / e.total * 100) + '%');
-            }
-        };
-        xhr.onload = () => {
-            let d;
-            try { d = JSON.parse(xhr.responseText); } catch (e) { d = { ok: false, message: xhr.responseText }; }
-            if (!d.ok) alert('上传失败: ' + d.message);
-            else if (d.errors && d.errors.length) alert('部分失败:\n' + d.errors.join('\n'));
-            loadDir(currentPath);
-            refreshTree();
-        };
-        xhr.onerror = () => { alert('上传失败: 网络错误'); loadDir(currentPath); };
-        xhr.send(fd);
+    const tools = {};
+    const meter = document.createElement('progress');
+    meter.max = 100;
+    meter.hidden = true;
+    statusbarEl.before(meter);
+    const folder = document.createElement('input');
+    folder.type = 'file';
+    folder.webkitdirectory = true;
+    folder.multiple = true;
+    folder.onchange = () => {
+        doUpload(folder.files);
+        folder.value = '';
+    };
+    const log = document.createElement('dialog');
+    log.className = 'ops-dialog log-tail';
+    log.innerHTML = '<button class="btn btn-sm">关闭</button> <label><input type="checkbox" checked> 自动滚动</label><pre></pre>';
+    document.body.append(log);
+    log.querySelector('button').onclick = () => log.close();
+    let tailGeneration = 0;
+    log.onclose = () => { tailGeneration++; };
+
+    async function fileTool(op, fields = {}) {
+        const body = new URLSearchParams({path:currentPath,op,...fields});
+        applyId(body);
+        if (op === 'pack' || op === 'extract') selectedNames().forEach(n => body.append('names[]',n));
+        const result = await api(API_BASE+'/tools',body);
+        if (!result.ok) throw Error(result.message);
+        return result;
     }
 
+    async function follow() {
+        const file = joinPath(currentPath,selectedNames()[0]);
+        const generation = ++tailGeneration;
+        const pre = log.querySelector('pre');
+        pre.textContent = '读取日志末尾 64 KB…';
+        log.showModal();
+        let initial = '1';
+        while (log.open && generation === tailGeneration) {
+            if (!document.hidden) {
+                const res = await fileTool('tail',{path:file,initial});
+                if (!log.open || generation !== tailGeneration) return;
+                initial = '';
+                const scroll = pre.scrollTop;
+                pre.textContent = new TextDecoder().decode(Uint8Array.from(atob(res.content),ch=>ch.charCodeAt(0)));
+                pre.scrollTop = log.querySelector('input').checked ? pre.scrollHeight : scroll;
+            }
+            await new Promise(resolve=>setTimeout(resolve,3000));
+        }
+    }
+
+    for (const [action,label] of Object.entries({folder:'上传文件夹',pack:'压缩',extract:'解压',tail:'查看日志',content:'搜内容'})) {
+        const button = document.createElement('button');
+        button.className = 'btn btn-sm';
+        tools[action] = button;
+        button.textContent = label;
+        if (action === 'content') button.title = '使用搜索框关键词，搜索 5 层内不超过 2 MB 的文本文件';
+        if (['pack','extract'].includes(action) && (!can('action.sftp.download') || !can('action.sftp.upload'))) continue;
+        if (['folder','extract'].includes(action) && !can('action.sftp.mkdir')) continue;
+        if (action==='folder' && !can('action.sftp.upload')) continue;
+        filterInput.before(button);
+        button.onclick = async () => {
+            try {
+                if (action === 'folder') return folder.click();
+                if (action === 'content') {
+                    if (!filterInput.value.trim()) { filterInput.focus(); setStatus('先输入关键词再点击搜内容'); return; }
+                    return await doSearch(true);
+                }
+                if (action === 'tail') return await follow();
+                if (!confirm(label+'选中项到当前目录？最多 1000 项，合计 100 MB。')) return;
+                button.disabled = true;
+                const result = await fileTool(action);
+                await loadDir(currentPath);
+                setStatus('已生成 '+result.name);
+            } catch (err) {
+                if (log.open) log.close();
+                setStatus('操作失败：'+err.message);
+            } finally { renderToolState(); }
+        };
+    }
+
+    function renderToolState() {
+        const file = items.find(it => selected.has(it.name) && !it.is_dir);
+        tools.pack.disabled = !selected.size;
+        tools.extract.disabled = selected.size !== 1 || !file || !/\.zip$/i.test(file.name);
+        tools.tail.disabled = selected.size !== 1 || !file;
+    }
+
+    async function downloadFiles(names) {
+        const base = currentPath;
+        for (const name of names) {
+            let output;
+            const url = withQs(DOWNLOAD_PAGE + '?path=' + encodeURIComponent(joinPath(base, name)));
+            try {
+                const large = items.find(it=>it.name===name)?.size > 64*1024*1024;
+                if (large && (!window.showSaveFilePicker || names.length>1)) {
+                    const a = document.createElement('a');
+                    a.href=url; a.download=name; a.click();
+                    setStatus('大文件下载进度请查看浏览器下载列表');
+                    continue;
+                }
+                if (large) output = await (await window.showSaveFilePicker({suggestedName:name})).createWritable();
+                const res = await fetch(url);
+                if (!res.ok || res.redirected || !res.headers.has('Content-Disposition')) throw Error('下载失败或登录已失效');
+                const reader = res.body.getReader();
+                const total = Number(res.headers.get('Content-Length'));
+                const parts = [];
+                let received = 0;
+                meter.hidden = false;
+                while (true) {
+                    const {value,done} = await reader.read();
+                    if (done) break;
+                    if (output) await output.write(value);
+                    else parts.push(value);
+                    received += value.byteLength;
+                    meter.value = total ? 100*received/total : 0;
+                    setStatus('下载 '+name+' · '+fmtSize(received)+' / '+fmtSize(total));
+                }
+                if (total && received!==total) throw Error('下载不完整');
+                if (output) await output.close();
+                else {
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(new Blob(parts));
+                    a.download = name;
+                    a.click();
+                    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+                }
+                setStatus('下载完成 '+name);
+            } catch (e) {
+                if (output) await output.abort().catch(()=>{});
+                setStatus('下载未完成：'+e.message);
+                break;
+            } finally { meter.hidden = true; }
+        }
+    }
+
+    async function doUpload(files) {
+        const queue = Array.from(files);
+        if (!queue.length) return;
+        const base = currentPath;
+        const total = queue.reduce((n,f)=>n+f.size,0);
+        const dirs = new Set();
+        let done = 0;
+        meter.hidden = false;
+        meter.value = 0;
+        try {
+            for (const file of queue) {
+                const parts = (file.webkitRelativePath || file.name).split('/');
+                parts.pop();
+                let path = base;
+                for (const name of parts) {
+                    if (!name || name==='.' || name==='..') throw Error('无效目录');
+                    const next = joinPath(path,name);
+                    if (!dirs.has(next)) {
+                        const body = new URLSearchParams({path,name});
+                        applyId(body);
+                        if (SUDO_MODE) body.set('sudo','1');
+                        const result = await api(API_BASE+'/mkdir',body);
+                        if (!result.ok) throw Error(result.message);
+                        dirs.add(next);
+                    }
+                    path = next;
+                }
+                const fd = new FormData();
+                applyId(fd);
+                fd.set('path',path);
+                if (SUDO_MODE) fd.set('sudo','1');
+                fd.append('files[]',file,file.name);
+                await new Promise((resolve,reject)=>{
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('POST',API_BASE+'/upload');
+                    xhr.responseType = 'json';
+                    xhr.upload.onprogress = e=>{
+                        if (!e.lengthComputable) return;
+                        meter.value = total ? 100*(done+file.size*e.loaded/e.total)/total : 100;
+                        setStatus('上传 '+file.name+' · '+Math.round(meter.value)+'%');
+                    };
+                    xhr.onload = ()=>{
+                        const d = xhr.response;
+                        if (d?.ok && !d.errors?.length) resolve();
+                        else reject(Error(d?.errors?.join('，') || d?.message || '上传失败'));
+                    };
+                    xhr.onerror = ()=>reject(Error('网络错误'));
+                    xhr.send(fd);
+                });
+                done += file.size;
+            }
+            if (currentPath === base) await loadDir(base);
+            refreshTree();
+            setStatus('上传完成，共 '+queue.length+' 个文件');
+        } catch (error) {
+            alert('上传中止：'+error.message);
+            if (currentPath === base) loadDir(base);
+        } finally { meter.hidden = true; }
+    }
     document.getElementById('toolbar').addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-action]');
         if (!btn || btn.disabled) return;
@@ -673,6 +830,9 @@
 
     if (filterInput) {
         filterInput.addEventListener('input', () => {
+            lastClickedIndex = -1;
+            selected.clear();
+            renderToolbar();
             if (searchMode) return;
             filterText = filterInput.value;
             renderList();

@@ -36,19 +36,62 @@ document.addEventListener('click', function (e) {
     if (!wrap) return;
     wrap.querySelectorAll('.mach-nav-item').forEach(i => i.classList.remove('active'));
     item.classList.add('active');
+    if (wrap.dataset.server) {
+        const id = item.dataset.gids.split(',')[0];
+        const url = new URL(location.href);
+        url.searchParams.set('group', id);
+        url.searchParams.delete('page');
+        location.assign(url);
+        return;
+    }
     applyMachFilter(wrap);
 });
 
 document.addEventListener('input', function (e) {
     if (!e.target.classList || !e.target.classList.contains('mach-search')) return;
     const wrap = e.target.closest('.mach-layout');
-    if (wrap) applyMachFilter(wrap);
+    if (wrap && !wrap.dataset.server) applyMachFilter(wrap);
 });
 
 function resourceBrowser(wrap) {
     const tree = wrap.querySelector('.mach-nav');
     const picker = wrap.querySelector('.group-picker');
     const groups = new Map();
+    if (wrap.dataset.server) {
+        const url = new URL(location.href);
+        const search = wrap.querySelector('.mach-search');
+        search.value = url.searchParams.get('q') || '';
+        const key = 'ecu.group.' + document.body.dataset.uid + location.pathname;
+        const group = url.searchParams.get('group') || 'all';
+        const find = value => [...tree.querySelectorAll('[data-gids]')].find(el => el.dataset.gids.split(',')[0] === value);
+        try {
+            const saved = localStorage.getItem(key);
+            if (!url.search && saved && saved !== 'all' && find(saved)) {
+                url.searchParams.set('group', saved);
+                location.replace(url);
+                return;
+            }
+            if (url.searchParams.has('group')) localStorage.setItem(key,group);
+        } catch {}
+        const chosen = find(group);
+        if (chosen) {
+            tree.querySelector('.active').classList.remove('active');
+            chosen.classList.add('active');
+            picker.querySelector('span').textContent = chosen.dataset.title;
+            const title = wrap.querySelector('.mach-current');
+            title.textContent = title.textContent.replace(tree.querySelector('[data-gids=all]').dataset.title,chosen.dataset.title);
+        }
+        function submit() {
+            url.searchParams.set('q', search.value.trim());
+            url.searchParams.set('filter', wrap.querySelector('.resource-filter')?.value || '');
+            url.searchParams.delete('page');
+            location.assign(url);
+        }
+        search.placeholder = '名称、地址或账号，回车搜索';
+        search.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
+        search.onsearch = () => { if (!search.value) submit(); };
+        wrap.querySelector('.resource-filter')?.addEventListener('change', submit);
+    }
     function expand(open) {
         picker.setAttribute('aria-expanded', String(open));
         tree.classList.toggle('open', open);
@@ -90,6 +133,14 @@ function resourceBrowser(wrap) {
 
 // Pagination only changes visibility, so checked grants on other pages still submit.
 function paginateTable(table) {
+    if (table.closest('[data-server]')) return;
+    if (table.nextElementSibling?.classList.contains('server-pages')) {
+        const holder = document.createElement('div');
+        holder.className = 'table-scroll';
+        table.before(holder);
+        holder.append(table);
+        return;
+    }
     const rows = Array.from(table.tBodies[0]?.rows || []);
     if (!rows.length || rows[0].querySelector('[colspan]')) return;
 
@@ -193,3 +244,11 @@ function paginateTable(table) {
 
 document.querySelectorAll('.mach-layout').forEach(resourceBrowser);
 document.querySelectorAll('.console .table:not(#qd-table)').forEach(paginateTable);
+
+document.querySelectorAll('.server-pages select').forEach(select => {
+    select.onchange = () => {
+        const url = new URL(select.value,location.href);
+        document.cookie = 'ecu_rows='+url.searchParams.get('size')+'; path=/; max-age=31536000; SameSite=Lax';
+        location.assign(url.href);
+    };
+});

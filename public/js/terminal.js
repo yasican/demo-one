@@ -76,6 +76,38 @@
         }).catch(() => { /* A transient HTTP error need not interrupt SSH. */ });
     }
 
+    const stats = document.getElementById('term-stats');
+    let connectedAt = 0;
+    let pingSent = 0;
+    let latency = '—';
+    window.closeTerminal = () => {
+        leaving = true;
+        clearTimeout(retryTimer);
+        if (authed && ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({type:'quit'}));
+        ws?.close();
+    };
+    window.fillCommand = command => {
+        if (!authed || !term || /[\x00-\x1f\x7f]/.test(command)) return false;
+        term.paste(command);
+        term.focus();
+        return true;
+    };
+    if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => {
+            if (containerEl.clientWidth) requestAnimationFrame(refit);
+        }).observe(containerEl);
+        setInterval(() => {
+            if (!authed || !ws || ws.readyState !== WebSocket.OPEN) return;
+            const elapsed = Math.floor((Date.now()-connectedAt)/1000);
+            const duration = [Math.floor(elapsed/3600),Math.floor(elapsed/60)%60,elapsed%60].map(v=>String(v).padStart(2,'0')).join(':');
+            stats.textContent = '连接时长 '+duration+'　·　WebSocket '+latency+'　·　'+term.cols+' × '+term.rows+'　·　UTF-8';
+            if (performance.now()-pingSent>5000 || !pingSent) {
+                pingSent = performance.now();
+                ws.send(JSON.stringify({type:'ping'}));
+            }
+        },1000);
+    }
+
     function terminalTheme() {
         if (document.documentElement.dataset.theme === 'light') {
             return {
@@ -191,6 +223,7 @@
             try { msg = JSON.parse(ev.data); } catch { return; }
             if (msg.type === 'ready') {
                 clearTimeout(timeout);
+                if (!resumeKey) connectedAt = Date.now();
                 authed = true;
                 resumeKey = msg.resume || '';
                 retryUntil = 0;
@@ -198,6 +231,8 @@
                 setStatus('已连接', 'connected');
                 sendResize();
                 term.focus();
+            } else if (msg.type === 'pong') {
+                latency = Math.round(performance.now()-pingSent)+' ms';
             } else if (msg.type === 'data') {
                 term.write(Uint8Array.from(atob(msg.data), c => c.charCodeAt(0)));
             } else if (msg.type === 'error') {
@@ -212,6 +247,9 @@
             clearTimeout(timeout);
             request.abort();
             ws = null;
+            stats.textContent = '未连接 · UTF-8';
+            latency = '—';
+            pingSent = 0;
             authed = false;
             if (leaving) return;
             if (expired) return connect(true);

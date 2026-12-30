@@ -19,7 +19,7 @@ $renderTable = function (array $list): void {
     }
     echo '</tbody></table>';
 };
-render_machine_browser($machines, $groups, $renderTable);
+render_machine_browser($machines, $groups, $renderTable, page: $resourcePage ?? null);
 ?>
 
 <div id="qd-panel" class="qd-panel" hidden>

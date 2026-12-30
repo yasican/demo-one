@@ -23,13 +23,14 @@
     <?php endforeach; ?>
 </div>
 
+<?php if (isset($trend)) require __DIR__ . '/activity.php'; ?>
 <div class="tab-bar" id="dash-tabs">
     <?php if ($isAdmin): ?>
     <button class="tab-btn active" data-tab="security">安全动态<span class="tab-count"><?= count($failedLogins) ?></span></button>
-    <button class="tab-btn" data-tab="sessions">最近会话<span class="tab-count"><?= count($sessions) ?></span></button>
+    <button class="tab-btn" data-tab="sessions">活跃会话<span class="tab-count"><?= count($sessions) ?></span></button>
     <button class="tab-btn" data-tab="operations">最近操作<span class="tab-count"><?= count($operations) ?></span></button>
     <?php else: ?>
-    <button class="tab-btn active" data-tab="sessions">最近会话<span class="tab-count"><?= count($sessions) ?></span></button>
+    <button class="tab-btn active" data-tab="sessions">活跃会话<span class="tab-count"><?= count($sessions) ?></span></button>
     <button class="tab-btn" data-tab="operations">最近操作<span class="tab-count"><?= count($operations) ?></span></button>
     <?php endif; ?>
 </div>
@@ -65,7 +66,7 @@
                 <td><?= e($s['machine_name']) ?></td>
                 <td><?= e($s['client_ip'] ?? '') ?></td>
                 <td><?= e($s['started_at']) ?></td>
-                <td><?= $s['ended_at'] === null ? '<span class="tag tag-green">在线</span>' : '<span class="text-muted">已结束</span>' ?></td>
+                <td><?= !empty($s['detached']) ? '等待重连' : '<span class="tag tag-green">在线</span>' ?></td>
                 <td>
                     <?php if ($s['ended_at'] === null): ?>
                     <form method="post" action="/dashboard/sessions/close" class="inline" onsubmit="return confirm('确认断开该会话？')">
@@ -78,7 +79,7 @@
             </tr>
         <?php endforeach; ?>
         <?php if (empty($sessions)): ?>
-            <tr><td colspan="6" class="text-muted">暂无会话记录</td></tr>
+            <tr><td colspan="6" class="text-muted">暂无活跃会话</td></tr>
         <?php endif; ?>
         </tbody>
     </table>

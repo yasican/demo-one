@@ -261,12 +261,34 @@ foreach ($roleSeeds as $seed) {
 $pdo->exec("UPDATE users SET role_id = (SELECT id FROM roles WHERE name = '运维工程师')
             WHERE role = 'user' AND role_id IS NULL");
 
-// Retention: drop session recordings older than 30 days.
-foreach (glob('/opt/recordings/*.cast') ?: [] as $castFile) {
-    if (@filemtime($castFile) < time() - 30 * 86400) {
-        @unlink($castFile);
-    }
-}
+$pdo->exec(<<<'SQL'
+ALTER TABLE ssh_sessions ADD COLUMN IF NOT EXISTS detached BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE ssh_sessions ADD COLUMN IF NOT EXISTS heartbeat TIMESTAMP;
+CREATE INDEX IF NOT EXISTS idx_live_ssh ON ssh_sessions (heartbeat) WHERE ended_at IS NULL;
+CREATE TABLE IF NOT EXISTS machine_activity (
+    user_id INT REFERENCES users(id) ON DELETE CASCADE,
+    machine_id INT REFERENCES machines(id) ON DELETE CASCADE,
+    favorite BOOLEAN NOT NULL DEFAULT FALSE,
+    pinned BOOLEAN NOT NULL DEFAULT FALSE,
+    visited TIMESTAMP,
+    PRIMARY KEY(user_id, machine_id)
+);
+CREATE TABLE IF NOT EXISTS machine_samples (
+    machine_id INT PRIMARY KEY REFERENCES machines(id) ON DELETE CASCADE,
+    sampled TIMESTAMP NOT NULL DEFAULT NOW(),
+    metrics JSONB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS file_versions (
+    id BIGSERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL,
+    path TEXT NOT NULL,
+    saved_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    content_enc TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_file_versions ON file_versions(user_id,scope,path,id DESC);
+SQL);
+require __DIR__ . '/retention.php';
 
 $config = require __DIR__ . '/../config/config.php';
 $stmt = $pdo->prepare('SELECT COUNT(*) FROM users WHERE username = :u');

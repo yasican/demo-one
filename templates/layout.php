@@ -15,9 +15,11 @@ $brand = '<div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fil
     <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
     <?php if ($currentUser): ?>
     <link rel="stylesheet" href="<?= asset('/css/console.css') ?>">
+    <link rel="stylesheet" href="<?= asset('/css/ops.css') ?>">
+    <script defer src="<?= asset('/js/ops.js') ?>"></script>
     <?php endif; ?>
 </head>
-<body class="<?= $currentUser ? 'console' : 'sign-in' ?>">
+<body data-uid="<?= (int)($currentUser['id'] ?? 0) ?>" class="<?= $currentUser ? 'console' : 'sign-in' ?>">
 <?php if ($currentUser):
     $currentPath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
     $sections = [
@@ -46,6 +48,7 @@ $brand = '<div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fil
 <header class="mobile-bar"><?= $brand ?><button class="theme-toggle" type="button"></button><button class="btn" aria-controls="navigation" aria-expanded="false" id="nav-open">菜单</button></header>
 <aside class="side" id="navigation">
     <?= $brand ?>
+    <button type="button" class="open-search">搜索 <kbd>Ctrl K</kbd></button>
     <nav aria-label="主菜单">
     <?php foreach ($sections as $heading => $links):
         $visible = array_filter($links, static fn($link) => $link[2] === null

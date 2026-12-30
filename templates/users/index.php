@@ -30,3 +30,4 @@
     <?php endforeach; ?>
     </tbody>
 </table>
+<?php if (isset($page)) render_pagination($page); ?>

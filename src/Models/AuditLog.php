@@ -60,7 +60,7 @@ class AuditLog
         return $stmt->fetchAll();
     }
 
-    public static function sessions(int $limit = 100, ?int $userId = null): array
+    public static function sessions(int $limit = 100, ?int $userId = null, bool $active = false): array
     {
         $sql = "SELECT s.*, u.username,
                        COALESCE(NULLIF(s.machine_name, ''), m.name, '(已删除)') AS machine_name,
@@ -71,6 +71,7 @@ class AuditLog
         if ($userId !== null) {
             $sql .= ' WHERE s.user_id = :uid';
         }
+        if ($active) $sql .= ($userId === null ? ' WHERE ' : ' AND ') . 's.ended_at IS NULL';
         $sql .= ' ORDER BY s.id DESC LIMIT :lim';
         $stmt = Database::pdo()->prepare($sql);
         if ($userId !== null) {
@@ -90,10 +91,29 @@ class AuditLog
         return $stmt->fetchAll();
     }
 
+    public static function forcedSessionIds(): array
+    {
+        return array_map('intval', Database::pdo()->query(
+            'SELECT id FROM ssh_sessions WHERE force_close AND ended_at IS NULL'
+        )->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    public static function heartbeat(array $live, array $detached): void
+    {
+        $pdo = Database::pdo();
+        if ($live) {
+            $ids = implode(',', array_map('intval', $live));
+            $offline = implode(',', array_map('intval', $detached)) ?: '0';
+            $pdo->exec("UPDATE ssh_sessions SET heartbeat=NOW(), detached=(id IN ($offline)) WHERE id IN ($ids) AND ended_at IS NULL");
+        }
+        $pdo->exec("UPDATE ssh_sessions SET ended_at=COALESCE(heartbeat,NOW())
+                    WHERE ended_at IS NULL AND (heartbeat IS NULL OR heartbeat < NOW() - INTERVAL '90 seconds')");
+    }
+
     public static function startSession(int $userId, int $machineId, string $ip, string $machineName = ''): int
     {
         $stmt = Database::pdo()->prepare(
-            'INSERT INTO ssh_sessions (user_id, machine_id, machine_name, client_ip) VALUES (:uid, :mid, :mn, :ip) RETURNING id'
+            'INSERT INTO ssh_sessions (user_id, machine_id, machine_name, client_ip, heartbeat) VALUES (:uid, :mid, :mn, :ip, NOW()) RETURNING id'
         );
         $stmt->execute(['uid' => $userId, 'mid' => $machineId, 'mn' => $machineName, 'ip' => $ip]);
         return (int)$stmt->fetchColumn();

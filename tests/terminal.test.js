@@ -33,6 +33,7 @@ function workspace(status = 200) {
         requestAnimationFrame() {},
         Terminal: class {
             constructor(options) { terminal = this; this.options = options; }
+            paste(value) { this.pasted = value; }
             loadAddon() {} open() {} onData() {} writeln() {} reset() {} focus() {}
         },
         FitAddon: { FitAddon: class { fit() {} } },
@@ -46,6 +47,7 @@ function workspace(status = 200) {
     vm.runInNewContext(readFileSync(__dirname + '/../public/js/terminal.js', 'utf8'), context);
     element('view-terminal').hidden = false;
     return {
+        window, get terminal() { return terminal; },
         timers, sockets, requests, element, open: window.terminalEnsure,
         changeTheme(theme) {
             context.document.documentElement.dataset.theme = theme;
@@ -129,4 +131,20 @@ test('network loss resumes the same SSH session with a fresh token; forced close
     second.receive({ type: 'error', message: '会话已被管理员关闭' });
     assert.equal(w.timers.size, 0);
     assert.equal(w.element('btn-reconnect').hidden, false);
+});
+
+test('snippets paste one line only and closing a tab ends the session without resuming', async () => {
+    const w = workspace();
+    w.open();
+    const socket = w.sockets[0];
+    await socket.onopen();
+    assert.equal(w.window.fillCommand('df -h'), false);
+    socket.receive({type:'ready', resume:'resume-key'});
+    assert.equal(w.window.fillCommand('df -h\n'), false);
+    assert.equal(w.window.fillCommand('df -h'), true);
+    assert.equal(w.terminal.pasted, 'df -h');
+    w.window.closeTerminal();
+    assert.equal(socket.sent.at(-1).type, 'quit');
+    assert.equal(socket.readyState, 3);
+    assert.equal(w.timers.size, 0);
 });
