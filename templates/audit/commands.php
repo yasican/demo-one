@@ -2,7 +2,7 @@
     <h1>会话 #<?= (int)$sessionId ?> 命令记录</h1>
     <a class="btn" href="/audit/sessions">返回</a>
 </div>
-<table class="table" data-record-title="1" data-record-subtitle="2">
+<table class="table">
     <thead><tr><th>ID</th><th>命令</th><th>时间</th></tr></thead>
     <tbody>
     <?php foreach ($commands as $c): ?>

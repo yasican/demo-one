@@ -804,15 +804,6 @@ body.terminal-page #terminal-container { flex: 1; min-height: 0; height: auto; }
     .side nav a { padding-block: 7px; }
 }
 @media (max-width: 700px) {
-    .host-table, .host-table tbody, .host-table tr, .host-table td { display: block; }
-    .host-table thead { display: none; }
-    .host-table tr { padding: 14px 16px; }
-    .host-table tr + tr { border-top: 1px solid var(--line); }
-    .host-table td { padding: 3px 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
-    .host-table td:first-child { font-size: 16px; font-weight: 600; }
-    .host-table td:nth-child(2)::before { content: '地址　'; color: var(--muted); }
-    .host-table td:nth-child(3)::before { content: 'SSH 用户　'; color: var(--muted); }
-    .host-table td:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
 }
 
 /* 外观切换 */

@@ -18,7 +18,7 @@
     $renderTable = function (array $list) use ($granted): void {
         ?>
         <table class="table">
-            <thead><tr><th><input type="checkbox" class="check-visible" title="全选当前显示"></th><th>名称</th><th>地址</th><th>SSH 用户</th><th>描述</th></tr></thead>
+            <thead><tr><th><input type="checkbox" class="check-visible" title="全选本页" aria-label="全选本页机器"></th><th>名称</th><th>地址</th><th>SSH 用户</th><th>描述</th></tr></thead>
             <tbody>
             <?php foreach ($list as $m): ?>
                 <tr data-gid="<?= (int)($m['group_id'] ?? 0) ?>">
@@ -43,7 +43,7 @@
     <?php if (!empty($dbInstances)): ?>
     <h2>数据库实例</h2>
     <table class="table">
-        <thead><tr><th><input type="checkbox" onclick="document.querySelectorAll('.db-cb').forEach(c=>c.checked=this.checked)"></th><th>名称</th><th>类型</th><th>地址</th><th>库名</th><th>账号</th></tr></thead>
+        <thead><tr><th><input type="checkbox" class="check-visible" title="全选本页" aria-label="全选本页数据库"></th><th>名称</th><th>类型</th><th>地址</th><th>库名</th><th>账号</th></tr></thead>
         <tbody>
         <?php foreach ($dbInstances as $i): ?>
             <tr>
