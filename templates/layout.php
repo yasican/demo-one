@@ -11,6 +11,7 @@ $brand = '<div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fil
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($title ?? 'SmartFill') ?> · SmartFill ECU</title>
+    <script src="<?= asset('/js/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
 </head>
 <body class="<?= $currentUser ? 'console' : 'sign-in' ?>">
@@ -39,7 +40,7 @@ $brand = '<div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fil
         ],
     ];
 ?>
-<header class="mobile-bar"><?= $brand ?><button class="btn" aria-controls="navigation" aria-expanded="false" id="nav-open">菜单</button></header>
+<header class="mobile-bar"><?= $brand ?><button class="theme-toggle" type="button"></button><button class="btn" aria-controls="navigation" aria-expanded="false" id="nav-open">菜单</button></header>
 <aside class="side" id="navigation">
     <?= $brand ?>
     <nav aria-label="主菜单">
@@ -60,6 +61,7 @@ $brand = '<div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fil
         <?php endforeach; ?>
     <?php endforeach; ?>
     </nav>
+    <button class="theme-toggle" type="button"></button>
     <footer><div><strong><?= e($currentUser['username']) ?></strong><small><?= $currentUser['role'] === 'admin' ? '管理员' : '用户' ?></small></div><a href="/logout">退出</a></footer>
 </aside>
 <script>

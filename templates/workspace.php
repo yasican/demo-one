@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($machine['name']) ?> - 工作区</title>
+    <script src="<?= asset('/js/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
 </head>
@@ -20,6 +21,7 @@
         <span id="terminal-status" class="term-status"></span>
     </div>
     <div class="term-actions">
+        <button class="theme-toggle" type="button"></button>
         <div class="ws-switch">
             <?php if ($canFiles): ?><button class="btn btn-sm" data-view="files">文件</button><?php endif; ?>
             <?php if ($canFiles && $canTerminal): ?><button class="btn btn-sm" data-view="split">分屏</button><?php endif; ?>

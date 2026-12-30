@@ -20,14 +20,16 @@ function workspace(status = 200) {
         close() { this.readyState = 3; this.onclose(); }
         receive(msg) { this.onmessage({ data: JSON.stringify(msg) }); }
     }
-    const window = { CSRF_TOKEN: 'csrf', addEventListener() {} };
+    let terminal;
+    const window = { CSRF_TOKEN: 'csrf', addEventListener(event, callback) { this[event] = callback; } };
     const context = {
-        window, document: { getElementById: element, addEventListener() {} },
+        window, document: { documentElement: { dataset: { theme: 'dark' } }, getElementById: element, addEventListener() {} },
         INITIAL_VIEW: 'files', MACHINE_ID: 1, WS_URL: 'ws://test',
         SUDO_MODE: false, SUDO_PASSWORD: '', WebSocket: Socket,
         AbortController, URLSearchParams, setTimeout, clearTimeout,
         requestAnimationFrame() {},
         Terminal: class {
+            constructor(options) { terminal = this; this.options = options; }
             loadAddon() {} open() {} onData() {} writeln() {} reset() {} focus() {}
         },
         FitAddon: { FitAddon: class { fit() {} } },
@@ -40,7 +42,14 @@ function workspace(status = 200) {
     };
     vm.runInNewContext(readFileSync(__dirname + '/../public/js/terminal.js', 'utf8'), context);
     element('view-terminal').hidden = false;
-    return { sockets, requests, element, open: window.terminalEnsure };
+    return {
+        sockets, requests, element, open: window.terminalEnsure,
+        changeTheme(theme) {
+            context.document.documentElement.dataset.theme = theme;
+            window.themechange();
+            return terminal.options.theme;
+        }
+    };
 }
 
 test('file view waits, duplicate switches reuse connection, manual reconnect renews token', async () => {
@@ -82,4 +91,18 @@ test('expired browser session prompts login without sending SSH data', async () 
     assert.equal(w.element('term-login').hidden, false);
     assert.equal(w.element('btn-reconnect').hidden, true);
     assert.equal(w.sockets[0].sent.length, 0);
+});
+
+test('changing themes keeps the authenticated terminal connected', async () => {
+    const w = workspace();
+    w.open();
+    const socket = w.sockets[0];
+    await socket.onopen();
+    socket.receive({ type: 'ready' });
+    assert.equal(w.changeTheme('light').background, '#ffffff');
+    assert.equal(w.changeTheme('dark').background, '#080e14');
+    assert.equal(socket.readyState, 1);
+    assert.equal(w.sockets.length, 1);
+    assert.equal(w.requests.length, 1);
+    socket.close();
 });

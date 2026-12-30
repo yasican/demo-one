@@ -50,6 +50,25 @@
         }).catch(() => { /* A transient HTTP error need not interrupt SSH. */ });
     }
 
+    function terminalTheme() {
+        if (document.documentElement.dataset.theme === 'light') {
+            return {
+                background: '#ffffff', foreground: '#192d3b', cursor: '#007363',
+                cursorAccent: '#ffffff', selectionBackground: '#c5e8ef',
+                black: '#1e293b', red: '#ae233a', green: '#087147', yellow: '#945500',
+                blue: '#215ab1', magenta: '#8641a4', cyan: '#006e7c', white: '#566674',
+                brightBlack: '#657382', brightRed: '#cb2537', brightGreen: '#008149',
+                brightYellow: '#ad5b00', brightBlue: '#155ed1', brightMagenta: '#9734bd',
+                brightCyan: '#007987', brightWhite: '#35485a'
+            };
+        }
+        return { background: '#080e14', foreground: '#dde9f3', cursor: '#60e4c2', selectionBackground: '#264c59' };
+    }
+
+    window.addEventListener('themechange', () => {
+        if (term) term.options.theme = terminalTheme();
+    });
+
     function initTerm() {
         if (term) return;
         term = new Terminal({
@@ -57,7 +76,7 @@
             fontSize: 14,
             fontFamily: 'Menlo, Consolas, "Courier New", monospace',
             lineHeight: 1.2,
-            theme: { background: '#080e14', foreground: '#dde9f3', cursor: '#60e4c2', selectionBackground: '#264c59' }
+            theme: terminalTheme()
         });
         fit = new FitAddon.FitAddon();
         term.loadAddon(fit);

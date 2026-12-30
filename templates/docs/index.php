@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>我的文件 - SmartFill - ECU (Edge Control Unit)</title>
+    <script src="<?= asset('/js/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
 </head>
 <body class="explorer-page">
@@ -14,6 +15,7 @@
         <span class="text-muted"><?= e($target['username']) ?> 的个人空间</span>
     </div>
     <div class="term-actions">
+        <button class="theme-toggle" type="button"></button>
         <?php if ($isAdmin && !empty($users)): ?>
         <form method="get" action="/docs" class="inline-flex">
             <select name="user" onchange="this.form.submit()">

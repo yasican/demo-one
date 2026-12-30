@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($machine['name']) ?> - 文件管理</title>
+    <script src="<?= asset('/js/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
 </head>
 <body class="explorer-page">
@@ -17,6 +18,7 @@
         <?php endif; ?>
     </div>
     <div class="term-actions">
+        <button class="theme-toggle" type="button"></button>
         <a class="btn btn-sm" href="/sftp">返回列表</a>
     </div>
 </div>

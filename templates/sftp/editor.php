@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e(basename($path)) ?> - <?= e($machine['name']) ?></title>
+    <script src="<?= asset('/js/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
 </head>
 <body class="editor-page">
@@ -19,6 +20,7 @@
         <span id="editor-status" class="term-status"></span>
     </div>
     <div class="term-actions">
+        <button class="theme-toggle" type="button"></button>
         <a class="btn btn-sm" href="/sftp/download?machine_id=<?= (int)$machine['id'] ?>&path=<?= urlencode($path) ?>">下载</a>
         <button class="btn btn-sm" onclick="window.close()">关闭</button>
     </div>

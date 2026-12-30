@@ -1,5 +1,5 @@
 <div class="login-box">
-    <?= $brand ?>
+    <div class="login-brand"><?= $brand ?><button class="theme-toggle" type="button"></button></div>
     <h1>登录控制台</h1>
     <form method="post" action="/login">
         <?= csrf_field() ?>

@@ -43,7 +43,7 @@ class Perm
         }
         http_response_code(403);
         echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>403</title>'
-            . '<link rel="stylesheet" href="/css/app.css"></head><body><main class="main">'
+            . '<script src="/js/theme.js"></script><link rel="stylesheet" href="/css/app.css"></head><body><main class="main">'
             . '<h1>403 无权限</h1><p class="text-muted">你没有访问该页面或执行该操作的权限，请联系管理员。</p>'
             . '<p><a href="/">返回首页</a></p></main></body></html>';
         exit;

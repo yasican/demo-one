@@ -145,7 +145,7 @@ if ($path === '/denied') {
     \Bastion\Auth::requireLogin();
     http_response_code(403);
     echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>无权限</title>'
-        . '<link rel="stylesheet" href="/css/app.css"></head><body><main class="main">'
+        . '<script src="/js/theme.js"></script><link rel="stylesheet" href="/css/app.css"></head><body><main class="main">'
         . '<h1>无任何页面权限</h1><p class="text-muted">你的账号未被分配权限角色，所有页面均不可访问，请联系管理员。</p>'
         . '<p><a href="/logout">退出登录</a></p></main></body></html>';
     exit;

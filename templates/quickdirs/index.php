@@ -61,14 +61,14 @@ render_machine_browser($machines, $groups, $renderTable);
 .qd-dialog { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 20px 24px; width: 560px; max-height: 80vh; display: flex; flex-direction: column; }
 .qd-dialog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .qd-browse { border: 1px solid var(--edge); border-radius: 8px; background: var(--base); margin-bottom: 12px; }
-.qd-crumb { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; color: #a7bbc6; }
+.qd-crumb { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--label); }
 .qd-crumb span { cursor: pointer; color: var(--accent); }
 .qd-dirs { max-height: 300px; overflow: auto; padding: 6px; }
-.qd-dir-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; color: #c4d0db; }
+.qd-dir-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--secondary); }
 .qd-dir-item:hover { background: var(--raised); }
 .qd-manual { display: flex; gap: 8px; margin-bottom: 4px; }
 .qd-manual input { flex: 1; padding: 8px 12px; background: var(--base); border: 1px solid var(--edge); border-radius: 8px; color: var(--ink); font-size: 13px; font-family: inherit; }
-.qd-error { color: #fca5a5; font-size: 13px; padding: 6px 0; }
+.qd-error { color: var(--warning); font-size: 13px; padding: 6px 0; }
 .qd-dirs .qd-status { padding: 20px; text-align: center; color: var(--muted); font-size: 13px; }
 </style>
 

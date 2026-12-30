@@ -169,13 +169,16 @@
                 editor = monaco.editor.create(containerEl, {
                     value: content,
                     language: detectLanguage(PATH),
-                    theme: 'vs-dark',
+                    theme: document.documentElement.dataset.theme === 'light' ? 'vs' : 'vs-dark',
                     readOnly: true,
                     automaticLayout: true,
                     fontSize: 14,
                     minimap: { enabled: true },
                     scrollBeyondLastLine: false,
                     renderWhitespace: 'none'
+                });
+                window.addEventListener('themechange', () => {
+                    monaco.editor.setTheme(document.documentElement.dataset.theme === 'light' ? 'vs' : 'vs-dark');
                 });
                 editor.onDidChangeModelContent(markModified);
                 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, function () { doSave(); });

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($machine['name']) ?> - SmartFill - ECU (Edge Control Unit)</title>
+    <script src="<?= asset('/js/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= asset('/css/app.css') ?>">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
 </head>
@@ -20,6 +21,7 @@
         <span id="terminal-status" class="term-status">正在连接...</span>
     </div>
     <div class="term-actions">
+        <button class="theme-toggle" type="button"></button>
         <button id="btn-reconnect" class="btn btn-sm btn-primary" hidden>重新连接</button>
         <a href="/login" id="term-login" class="btn btn-sm btn-primary" hidden>重新登录</a>
         <button id="btn-fullscreen" class="btn btn-sm">全屏</button>
